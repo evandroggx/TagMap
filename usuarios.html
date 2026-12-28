@@ -205,6 +205,7 @@
 
     <div class="row" style="margin-bottom:0;">
       <button class="btn" style="flex:2;" id="btn-salvar-user" onclick="salvarUsuario()">Salvar Usuário</button>
+      <button class="btn btn-danger" style="flex:1; display:none;" id="btn-excluir-user" onclick="excluirUsuario()">Excluir</button>
       <button class="btn btn-sec" style="flex:1; display:none;" id="btn-cancelar-user" onclick="cancelarEdicaoUser()">Cancelar</button>
     </div>
   </div>
@@ -361,8 +362,11 @@
       document.getElementById('perm-edita-cabos').checked = !!u.editaCabos;
       document.getElementById('perm-admin-usuarios').checked = !!u.adminUsuarios;
       document.getElementById('perm-import-export').checked = !!u.importExport;
+
       document.getElementById('btn-salvar-user').innerText = 'Salvar Alterações';
-      document.getElementById('btn-cancelar-user').style.display = 'block';
+      document.getElementById('btn-cancelar-user').style.display = 'inline-block';
+      document.getElementById('btn-excluir-user').style.display =
+        (u.usuario.toLowerCase() !== usuarioLogado.usuario.toLowerCase()) ? 'inline-block' : 'none';
     }
 
     function cancelarEdicaoUser() {
@@ -379,6 +383,7 @@
       document.getElementById('select-edit-user').value = '';
       document.getElementById('btn-salvar-user').innerText = 'Salvar Usuário';
       document.getElementById('btn-cancelar-user').style.display = 'none';
+      document.getElementById('btn-excluir-user').style.display = 'none';
     }
 
     async function salvarUsuario() {
@@ -395,37 +400,73 @@
       if (!nome || !usuario) return alert("Preencha o Nome e o Login do usuário.");
       if (!usuarioOriginal && !senha) return alert("Defina uma senha para o novo usuário.");
 
-      const loginJaExiste = db.usuarios.some(u =>
+      const loginJaExiste = (db.usuarios || []).some(u =>
         u.usuario.trim().toLowerCase() === usuario.toLowerCase() &&
         u.usuario.trim().toLowerCase() !== usuarioOriginal.trim().toLowerCase()
       );
       if (loginJaExiste) return alert(`🚫 O Login "${usuario}" já está cadastrado na base!`);
 
-      const senhaHash = senha ? await gerarHashSHA256(senha) : '';
+      const novaSenhaHash = senha ? await gerarHashSHA256(senha) : '';
 
       if (usuarioOriginal) {
         const uAntigo = db.usuarios.find(u => u.usuario === usuarioOriginal);
         if (uAntigo) {
           uAntigo.nome = nome;
           uAntigo.usuario = usuario;
-          if (senhaHash) uAntigo.senhaHash = senhaHash;
+          if (novaSenhaHash) uAntigo.senhaHash = novaSenhaHash;
           uAntigo.editaTags = editaTags;
           uAntigo.editaModelos = editaModelos;
           uAntigo.editaCabos = editaCabos;
           uAntigo.adminUsuarios = adminUsuarios;
           uAntigo.importExport = importExport;
+
+          if (usuarioOriginal.toLowerCase() === usuarioLogado.usuario.toLowerCase()) {
+            usuarioLogado = { ...uAntigo };
+            localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
+          }
         }
-        enfileirarAcao({ acao: 'editar_usuario', usuarioOriginal, nome, usuario, senhaHash, editaTags, editaModelos, editaCabos, adminUsuarios, importExport });
       } else {
-        db.usuarios.push({ nome, usuario, senhaHash, editaTags, editaModelos, editaCabos, adminUsuarios, importExport });
-        enfileirarAcao({ acao: 'novo_usuario', nome, usuario, senhaHash, editaTags, editaModelos, editaCabos, adminUsuarios, importExport });
+        db.usuarios.push({
+          usuario, senhaHash: novaSenhaHash, nome,
+          editaTags, editaModelos, editaCabos, adminUsuarios, importExport
+        });
       }
+
+      enfileirarAcao({
+        acao: 'salvar_usuario',
+        usuarioOriginal,
+        usuario,
+        nome,
+        novaSenhaHash,
+        editaTags,
+        editaModelos,
+        editaCabos,
+        adminUsuarios,
+        importExport
+      });
 
       localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
       cancelarEdicaoUser();
       atualizarListas();
       processarFila();
       alert("✔ Usuário salvo com sucesso!");
+    }
+
+    function excluirUsuario() {
+      const usuarioAlvo = document.getElementById('edit-user-original').value;
+      if (!usuarioAlvo) return;
+      if (usuarioAlvo.toLowerCase() === usuarioLogado.usuario.toLowerCase()) {
+        return alert("Você não pode excluir seu próprio usuário logado.");
+      }
+      if (!confirm(`Tem certeza que deseja excluir permanentemente o usuário "${usuarioAlvo}"?`)) return;
+
+      db.usuarios = db.usuarios.filter(u => u.usuario !== usuarioAlvo);
+      enfileirarAcao({ acao: 'excluir_usuario', usuarioAlvo });
+      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+      cancelarEdicaoUser();
+      atualizarListas();
+      processarFila();
+      alert("✔ Usuário excluído.");
     }
 
     function atualizarListas() {
