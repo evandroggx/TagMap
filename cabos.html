@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerenciar Cabos - Gestão de Conexões</title>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+    .user-badge { background: rgba(255,255,255,0.25); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 10px 4px; text-align: center; background: #e9ecef; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
+    .tab.active { background: #0066cc; color: white; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; width: 100%; box-sizing: border-box; }
+    .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
+    .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    .rgb-box { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px; margin-top: 8px; }
+    .rgb-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px; font-weight: bold; }
+    .rgb-row input[type="range"] { flex: 1; padding: 0; margin: 0; }
+    .rgb-val { width: 32px; text-align: right; font-family: monospace; }
+  </style>
+</head>
+<body>
+
+  <div id="barra-status" class="status-bar" style="background:#e9ecef;">
+    <span id="texto-rede">Carregando...</span>
+    <span id="badge-usuario" class="user-badge" onclick="sairDaConta()">🔒 ...</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab" onclick="window.location.href='index.html'">Consultar</div>
+    <div class="tab" onclick="window.location.href='topologia.html'">Topologia</div>
+    <div class="tab active" onclick="window.location.href='index.html?aba=edicao'">Edição</div>
+    <div class="tab" onclick="window.location.href='index.html?aba=perfil'">Perfil</div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <strong style="font-size:16px; color:#0066cc;">🔌 Gerenciar Cabos / Protocolos</strong>
+    <a href="index.html?aba=edicao" class="btn btn-sec btn-sm" style="text-decoration:none;">&larr; Painel Edição</a>
+  </div>
+
+  <div class="box">
+    <label>Buscar Cabo para Editar:</label>
+    <div class="row" style="margin-bottom:0;">
+      <select id="select-edit-cabo" onchange="prepararEdicaoCabo()">
+        <option value="">Selecione um cabo cadastrado ou crie novo abaixo...</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="box" id="box-form-cabo" style="margin-bottom:0;">
+    <label id="titulo-form-cabo">Cadastrar Novo Tipo de Cabo</label>
+    <input type="hidden" id="edit-cabo-original" />
+    <div class="row">
+      <input type="number" id="novo-cabo-id" placeholder="ID Auto" readonly style="max-width:95px; background:#e9ecef; font-weight:bold; text-align:center;" />
+      <input type="text" id="novo-cabo-desc" placeholder="Descrição (ex: Rede FF)" />
+    </div>
+
+    <div class="rgb-box">
+      <label style="margin-bottom:8px;">Cor da Linha na Topologia (RGB):</label>
+      <div class="rgb-row">
+        <span style="color:#dc3545; width:16px;">R</span>
+        <input type="range" id="cabo-r" min="0" max="255" value="253" oninput="atualizarPreviewCabo()" />
+        <span class="rgb-val" id="val-cabo-r">253</span>
+      </div>
+      <div class="rgb-row">
+        <span style="color:#198754; width:16px;">G</span>
+        <input type="range" id="cabo-g" min="0" max="255" value="126" oninput="atualizarPreviewCabo()" />
+        <span class="rgb-val" id="val-cabo-g">126</span>
+      </div>
+      <div class="rgb-row">
+        <span style="color:#0d6efd; width:16px;">B</span>
+        <input type="range" id="cabo-b" min="0" max="255" value="20" oninput="atualizarPreviewCabo()" />
+        <span class="rgb-val" id="val-cabo-b">20</span>
+      </div>
+
+      <div id="preview-cabo" style="margin-top:10px; height:10px; border-radius:5px; background:#fd7e14;"></div>
+      <div id="preview-cabo-texto" style="text-align:center; font-size:12px; font-weight:bold; margin-top:4px; color:#444;">#fd7e14</div>
+    </div>
+
+    <div class="row" style="margin-top:12px; margin-bottom:0;">
+      <button class="btn" style="flex:2;" id="btn-salvar-cabo" onclick="salvarCabo()">Salvar Tipo de Cabo</button>
+      <button class="btn btn-sec" style="flex:1; display:none;" id="btn-cancelar-cabo" onclick="cancelarEdicaoCabo()">Cancelar</button>
+    </div>
+  </div>
+
+  <script>
+    let db = JSON.parse(localStorage.getItem(CHAVE_DB_CACHE)) || { dispositivos: [], modelos: [], usuarios: [], tiposCabo: [] };
+    let filaPendente = JSON.parse(localStorage.getItem(CHAVE_FILA_SYNC)) || [];
+    let usuarioLogado = JSON.parse(localStorage.getItem(CHAVE_USUARIO)) || null;
+
+    if (!API_URL || !BASE_ATIVA || !usuarioLogado || !usuarioLogado.editaCabos) {
+      window.location.href = 'index.html';
+    }
+
+    function atualizarStatusUI() {
+      const barra = document.getElementById('barra-status');
+      const txtRede = document.getElementById('texto-rede');
+      const badgeUser = document.getElementById('badge-usuario');
+
+      if (!navigator.onLine) {
+        barra.style.background = '#dc3545';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Offline (${filaPendente.length} pend.)`;
+      } else if (filaPendente.length > 0) {
+        barra.style.background = '#ffc107';
+        barra.style.color = '#000';
+        txtRede.innerText = `Sincronizando (${filaPendente.length})...`;
+      } else {
+        barra.style.background = '#198754';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Online • ${BASE_ATIVA.nome}`;
+      }
+
+      if (usuarioLogado) {
+        badgeUser.innerText = `👤 ${usuarioLogado.nome} (Sair)`;
+      }
+    }
+
+    function sairDaConta() {
+      if (confirm(`Deseja sair da conta de ${usuarioLogado.nome}?`)) {
+        localStorage.removeItem(CHAVE_USUARIO);
+        window.location.href = 'index.html';
+      }
+    }
+
+    async function processarFila() {
+      if (!navigator.onLine || filaPendente.length === 0) {
+        atualizarStatusUI();
+        return;
+      }
+      atualizarStatusUI();
+      while (filaPendente.length > 0) {
+        const item = filaPendente[0];
+        try {
+          const resp = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(item)
+          });
+          const resJson = await resp.json();
+          if (resJson.status === 'erro') {
+            alert(`⚠️ Ação recusada pelo servidor: ${resJson.mensagem}`);
+          }
+          filaPendente.shift();
+          localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+        } catch (err) {
+          break;
+        }
+      }
+      sincronizarBase();
+    }
+
+    function sincronizarBase() {
+      atualizarStatusUI();
+      atualizarListas();
+
+      if (navigator.onLine && filaPendente.length === 0) {
+        fetch(API_URL)
+          .then(res => res.json())
+          .then(dados => {
+            db = dados;
+            localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+            atualizarListas();
+            atualizarStatusUI();
+          });
+      }
+    }
+
+    function enfileirarAcao(payload) {
+      if (usuarioLogado) {
+        payload.auth = { usuario: usuarioLogado.usuario, senhaHash: usuarioLogado.senhaHash };
+      }
+      filaPendente.push(payload);
+      localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+    }
+
+    function rgbParaHex(r, g, b) {
+      const toHex = (n) => Number(n).toString(16).padStart(2, '0');
+      return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toLowerCase();
+    }
+
+    function hexParaRgb(hex) {
+      const limpo = (hex || '#fd7e14').replace('#', '');
+      if (limpo.length !== 6) return { r: 253, g: 126, b: 20 };
+      return {
+        r: parseInt(limpo.substring(0, 2), 16) || 0,
+        g: parseInt(limpo.substring(2, 4), 16) || 0,
+        b: parseInt(limpo.substring(4, 6), 16) || 0
+      };
+    }
+
+    function obterProximoIdCabo() {
+      const idsExistentes = new Set((db.tiposCabo || []).map(c => Number(c.id)));
+      let proximo = 1;
+      while (idsExistentes.has(proximo)) proximo++;
+      return proximo;
+    }
+
+    function atualizarPreviewCabo() {
+      const r = document.getElementById('cabo-r').value;
+      const g = document.getElementById('cabo-g').value;
+      const b = document.getElementById('cabo-b').value;
+      document.getElementById('val-cabo-r').innerText = r;
+      document.getElementById('val-cabo-g').innerText = g;
+      document.getElementById('val-cabo-b').innerText = b;
+      const hex = rgbParaHex(r, g, b);
+      document.getElementById('preview-cabo').style.background = hex;
+      document.getElementById('preview-cabo-texto').innerText = hex;
+    }
+
+    function prepararEdicaoCabo() {
+      const idSel = document.getElementById('select-edit-cabo').value;
+      if (!idSel) { cancelarEdicaoCabo(); return; }
+      const cabo = (db.tiposCabo || []).find(c => String(c.id) === String(idSel));
+      if (!cabo) return;
+
+      document.getElementById('titulo-form-cabo').innerText = `Editando Cabo ${cabo.id}`;
+      document.getElementById('edit-cabo-original').value = cabo.id;
+      document.getElementById('novo-cabo-id').value = cabo.id;
+      document.getElementById('novo-cabo-desc').value = cabo.descricao;
+
+      const rgb = hexParaRgb(cabo.cor);
+      document.getElementById('cabo-r').value = rgb.r;
+      document.getElementById('cabo-g').value = rgb.g;
+      document.getElementById('cabo-b').value = rgb.b;
+      atualizarPreviewCabo();
+      document.getElementById('btn-salvar-cabo').innerText = 'Salvar Alterações';
+      document.getElementById('btn-cancelar-cabo').style.display = 'block';
+    }
+
+    function cancelarEdicaoCabo() {
+      document.getElementById('titulo-form-cabo').innerText = 'Cadastrar Novo Tipo de Cabo';
+      document.getElementById('edit-cabo-original').value = '';
+      document.getElementById('novo-cabo-id').value = obterProximoIdCabo();
+      document.getElementById('novo-cabo-desc').value = '';
+      document.getElementById('select-edit-cabo').value = '';
+      document.getElementById('cabo-r').value = 253;
+      document.getElementById('cabo-g').value = 126;
+      document.getElementById('cabo-b').value = 20;
+      atualizarPreviewCabo();
+      document.getElementById('btn-salvar-cabo').innerText = 'Salvar Tipo de Cabo';
+      document.getElementById('btn-cancelar-cabo').style.display = 'none';
+    }
+
+    function salvarCabo() {
+      const idOriginal = document.getElementById('edit-cabo-original').value;
+      const id = idOriginal ? idOriginal : String(obterProximoIdCabo());
+      const descricao = document.getElementById('novo-cabo-desc').value.trim();
+      const cor = rgbParaHex(
+        document.getElementById('cabo-r').value,
+        document.getElementById('cabo-g').value,
+        document.getElementById('cabo-b').value
+      );
+
+      if (!descricao) return alert("Preencha a descrição do cabo.");
+      if (!db.tiposCabo) db.tiposCabo = [];
+
+      if (idOriginal) {
+        const caboAntigo = db.tiposCabo.find(c => String(c.id) === String(idOriginal));
+        if (caboAntigo) {
+          caboAntigo.descricao = descricao;
+          caboAntigo.cor = cor;
+        }
+        enfileirarAcao({ acao: 'editar_cabo', idOriginal, id, descricao, cor });
+      } else {
+        db.tiposCabo.push({ id, descricao, cor });
+        enfileirarAcao({ acao: 'novo_cabo', id, descricao, cor });
+      }
+
+      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+      cancelarEdicaoCabo();
+      atualizarListas();
+      processarFila();
+      alert("✔ Tipo de cabo salvo com sucesso!");
+    }
+
+    function atualizarListas() {
+      if (db.tiposCabo) {
+        db.tiposCabo.sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }));
+      }
+
+      const selCabo = document.getElementById('select-edit-cabo');
+      const valCabo = selCabo.value;
+      selCabo.innerHTML = '<option value="">Selecione um cabo cadastrado ou crie novo abaixo...</option>';
+      (db.tiposCabo || []).forEach(c => {
+        selCabo.innerHTML += `<option value="${c.id}">${c.descricao} (ID ${c.id})</option>`;
+      });
+      selCabo.value = valCabo;
+
+      if (!document.getElementById('edit-cabo-original').value) {
+        document.getElementById('novo-cabo-id').value = obterProximoIdCabo();
+      }
+    }
+
+    window.addEventListener('online', processarFila);
+    window.addEventListener('offline', atualizarStatusUI);
+
+    sincronizarBase();
+    if (navigator.onLine && filaPendente.length > 0) processarFila();
+  </script>
+</body>
+</html>

@@ -1,12 +1,20 @@
-const CACHE_NAME = 'gestao-conexoes-v41';
+const CACHE_NAME = 'gestao-conexoes-v2.0';
 const ASSETS = [
   './',
+  './config.js',
   './index.html',
   './topologia.html',
+  './tags.html',
+  './modelos.html',
+  './cabos.html',
+  './usuarios.html',
+  './import-export.html',
   './vis-network.min.js',
+  './xlsx.full.min.js',
   './manifest.json',
   './icone-512.png'
 ];
+
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
@@ -18,23 +26,15 @@ self.addEventListener('activate', (e) => {
       return Promise.all(
         keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
       );
-    }).then(() => self.clients.claim())
+    })
   );
 });
 
-// Tenta sempre baixar a versão mais nova da internet; se estiver offline, usa o cache
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || e.request.url.includes('https://google.com')) {
+  if (e.request.url.includes('https://google.com')) {
     return;
   }
-
   e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        const resClone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(e.request, resClone));
-        return res;
-      })
-      .catch(() => caches.match(e.request))
+    caches.match(e.request).then((res) => res || fetch(e.request))
   );
 });

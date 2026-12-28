@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Topologia de TAGs</title>
+  <script src="config.js"></script>
   <script src="./vis-network.min.js"></script>
   <style>
     body, html {
@@ -18,11 +19,18 @@
       background: #f4f6f9;
     }
 
-    .header { background: #0066cc; color: white; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
-    .header h2 { margin: 0; font-size: 16px; }
-    .btn-voltar { background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.4); padding: 6px 10px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: bold; }
-    
-    .toolbar { background: #fff; padding: 10px; border-bottom: 1px solid #ddd; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .top-nav-wrapper {
+      background: #fff;
+      padding: 12px 16px 8px 16px;
+      border-bottom: 1px solid #ddd;
+    }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 10px; }
+    .user-badge { background: rgba(255,255,255,0.25); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 0; }
+    .tab { flex: 1; padding: 10px 4px; text-align: center; background: #e9ecef; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; color: #222; }
+    .tab.active { background: #0066cc; color: white; }
+
+    .toolbar { background: #fff; padding: 10px 16px; border-bottom: 1px solid #ddd; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .toolbar select, .toolbar input { padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; flex: 1; min-width: 120px; }
     .toolbar button { padding: 8px 12px; background: #e9ecef; border: 1px solid #ccc; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
     
@@ -42,9 +50,18 @@
 </head>
 <body>
 
-  <div class="header">
-    <h2>Topologia de Conexões</h2>
-    <a href="index.html" class="btn-voltar">&larr; Voltar ao App</a>
+  <div class="top-nav-wrapper">
+    <div id="barra-status" class="status-bar" style="background:#e9ecef;">
+      <span id="texto-rede">Carregando...</span>
+      <span id="badge-usuario" class="user-badge" onclick="sairDaConta()">🔒 ...</span>
+    </div>
+
+    <div class="tabs">
+      <div class="tab" onclick="window.location.href='index.html'">Consultar</div>
+      <div class="tab active">Topologia</div>
+      <div class="tab" id="tab-edicao" onclick="window.location.href='index.html?aba=edicao'" style="display:none;">Edição</div>
+      <div class="tab" onclick="window.location.href='index.html?aba=perfil'">Perfil</div>
+    </div>
   </div>
 
   <div class="toolbar">
@@ -66,6 +83,14 @@
 
     <input type="text" id="filtro-tag" list="lista-tags-topo" placeholder="Focar na TAG (ex: CJF100)" oninput="desenharTopologia()" />
     <datalist id="lista-tags-topo"></datalist>
+
+    <div id="controles-profundidade" style="display:none; align-items:center; gap:6px; background:#e9ecef; padding:4px 8px; border-radius:6px; border:1px solid #ccc; font-size:12px; font-weight:bold;">
+      <label for="niveis-acima" style="margin:0;">⬆️ Acima:</label>
+      <input type="number" id="niveis-acima" min="0" max="15" value="3" style="width:48px; padding:4px; text-align:center;" oninput="desenharTopologia()" />
+      <label for="niveis-abaixo" style="margin:0; margin-left:4px;">⬇️ Abaixo:</label>
+      <input type="number" id="niveis-abaixo" min="0" max="15" value="3" style="width:48px; padding:4px; text-align:center;" oninput="desenharTopologia()" />
+    </div>
+
     <button onclick="limparFiltros()">Mostrar Tudo</button>
     <button type="button" id="btn-toggle-legenda" onclick="toggleLegenda()">Ocultar Legenda</button>
   </div>
@@ -76,13 +101,59 @@
   </div>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbxoGFV97MvaGKqTsjbORCDs2ImJ07Qa7pmMOwRUdNYFTqPhDgsCFI0SpXDlUPyPsOg0JQ/exec";
+    let db = JSON.parse(localStorage.getItem(CHAVE_DB_CACHE)) || { dispositivos: [], modelos: [], tiposCabo: [] };
+    let filaPendente = JSON.parse(localStorage.getItem(CHAVE_FILA_SYNC)) || [];
+    let usuarioLogado = JSON.parse(localStorage.getItem(CHAVE_USUARIO)) || null;
 
-    let db = JSON.parse(localStorage.getItem('db_cache')) || { dispositivos: [], modelos: [], tiposCabo: [] };
+    if (!API_URL || !BASE_ATIVA || !usuarioLogado) {
+      window.location.href = 'index.html';
+    }
+
     let cabosSelecionados = new Set();
     let network = null;
 
+    function atualizarStatusUI() {
+      const barra = document.getElementById('barra-status');
+      const txtRede = document.getElementById('texto-rede');
+      const badgeUser = document.getElementById('badge-usuario');
+
+      if (!navigator.onLine) {
+        barra.style.background = '#dc3545';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Offline (${filaPendente.length} pend.)`;
+      } else if (filaPendente.length > 0) {
+        barra.style.background = '#ffc107';
+        barra.style.color = '#000';
+        txtRede.innerText = `Sincronizando (${filaPendente.length})...`;
+      } else {
+        barra.style.background = '#198754';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Online • ${BASE_ATIVA.nome}`;
+      }
+
+      if (usuarioLogado) {
+        badgeUser.innerText = `👤 ${usuarioLogado.nome} (Sair)`;
+        const temAlgumaEdicao = !!(
+          usuarioLogado.editaTags ||
+          usuarioLogado.editaModelos ||
+          usuarioLogado.editaCabos ||
+          usuarioLogado.adminUsuarios ||
+          usuarioLogado.importExport
+        );
+        document.getElementById('tab-edicao').style.display = temAlgumaEdicao ? 'block' : 'none';
+      }
+    }
+
+    function sairDaConta() {
+      if (confirm(`Deseja sair da conta de ${usuarioLogado.nome}?`)) {
+        localStorage.removeItem(CHAVE_USUARIO);
+        window.location.href = 'index.html';
+      }
+    }
+
     function iniciar() {
+      atualizarStatusUI();
+
       const paramsUrl = new URLSearchParams(window.location.search);
       const tagDaUrl = paramsUrl.get('tag');
       if (tagDaUrl) {
@@ -100,7 +171,7 @@
           .then(res => res.json())
           .then(dados => {
             db = dados;
-            localStorage.setItem('db_cache', JSON.stringify(db));
+            localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
             popularFiltros();
             renderizarLegendaCabos();
             desenharTopologia();
@@ -120,7 +191,7 @@
       }
     });
 
-    let legendaVisivel = true; // Mude para false se quiser que ela comece oculta ao abrir
+    let legendaVisivel = true;
 
     function toggleLegenda() {
       legendaVisivel = !legendaVisivel;
@@ -132,7 +203,10 @@
       const btnLeg = document.getElementById('btn-toggle-legenda');
       if (!divLeg) return;
 
-      const cabos = db.tiposCabo || [];
+      const cabos = (db.tiposCabo || [])
+        .slice()
+        .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }));
+
       if (cabos.length === 0) {
         divLeg.style.display = 'none';
         if (btnLeg) btnLeg.style.display = 'none';
@@ -151,7 +225,7 @@
 
       divLeg.style.display = 'block';
       divLeg.innerHTML = '<strong>Tipos de Cabo:</strong>' + cabos.map(c =>
-        `<div style="margin-top:3px;"><span class="dot" style="background:${c.cor};"></span>${c.id} - ${c.descricao}</div>`
+        `<div style="margin-top:3px;"><span class="dot" style="background:${c.cor};"></span>${c.descricao}</div>`
       ).join('');
     }
 
@@ -176,7 +250,9 @@
         });
 
       const menuCabos = document.getElementById('menu-filtro-cabos');
-      const cabos = db.tiposCabo || [];
+      const cabos = (db.tiposCabo || [])
+        .slice()
+        .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }));
       
       if (cabosSelecionados.size === 0 && cabos.length > 0) {
         cabos.forEach(c => cabosSelecionados.add(String(c.id).trim()));
@@ -197,7 +273,7 @@
           <label class="cabo-opcao">
             <input type="checkbox" value="${idStr}" ${checked} onchange="aoAlterarCheckboxCabo(this)" />
             <span class="dot" style="background:${c.cor}; flex:none;"></span>
-            <span>${c.id} - ${c.descricao}</span>
+            <span>${c.descricao}</span>
           </label>`;
       });
 
@@ -250,6 +326,8 @@
     function limparFiltros() {
       document.getElementById('filtro-local').value = '';
       document.getElementById('filtro-tag').value = '';
+      document.getElementById('niveis-acima').value = 3;
+      document.getElementById('niveis-abaixo').value = 3;
       marcarTodosCabos(true);
     }
 
@@ -283,6 +361,12 @@
       const tagFoco = document.getElementById('filtro-tag').value.trim().toUpperCase();
       const modoLayout = document.getElementById('modo-layout').value;
 
+      const divProfundidade = document.getElementById('controles-profundidade');
+      const principal = tagFoco ? db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === tagFoco) : null;
+      if (divProfundidade) {
+        divProfundidade.style.display = principal ? 'flex' : 'none';
+      }
+
       let simboloSeta = '↓';
       if (modoLayout === 'LR') simboloSeta = '→';
       if (modoLayout === 'TEIA') simboloSeta = '↔';
@@ -291,24 +375,81 @@
       const edges = [];
       const paresConectados = new Set();
 
+      const paisDe = {};
+      const filhosDe = {};
+      db.dispositivos.forEach(d => {
+        const id = d.dispositivo.trim().toUpperCase();
+        paisDe[id] = new Set();
+        filhosDe[id] = new Set();
+      });
+
+      db.dispositivos.forEach(disp => {
+        const origem = disp.dispositivo.trim().toUpperCase();
+        const modOrigem = db.modelos.find(m => m.modelo.trim().toUpperCase() === disp.modelo.trim().toUpperCase());
+        const descOrigem = modOrigem ? modOrigem.descricoes : [];
+        const conexoes = disp.conexoes || {};
+
+        Object.keys(conexoes).forEach(portaOrigem => {
+          const destino = (conexoes[portaOrigem] || '').trim().toUpperCase();
+          if (!destino) return;
+
+          const itemDesc = descOrigem.find(d => parsePortaModelo(d).nome.toUpperCase() === portaOrigem);
+          const isPortaSuperior = itemDesc ? parsePortaModelo(itemDesc).isSuperior : false;
+
+          const noPai = isPortaSuperior ? destino : origem;
+          const noFilho = isPortaSuperior ? origem : destino;
+
+          if (!filhosDe[noPai]) filhosDe[noPai] = new Set();
+          if (!paisDe[noFilho]) paisDe[noFilho] = new Set();
+          filhosDe[noPai].add(noFilho);
+          paisDe[noFilho].add(noPai);
+        });
+      });
+
       let listaBase = db.dispositivos;
-      if (tagFoco) {
-        const principal = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === tagFoco);
-        if (principal) {
-          const vizinhos = new Set([principal.dispositivo.trim().toUpperCase()]);
-          Object.values(principal.conexoes || {}).forEach(v => { if (v) vizinhos.add(v.trim().toUpperCase()); });
-          db.dispositivos.forEach(d => {
-            if (Object.values(d.conexoes || {}).some(v => v.trim().toUpperCase() === tagFoco)) {
-              vizinhos.add(d.dispositivo.trim().toUpperCase());
-            }
-          });
-          listaBase = db.dispositivos.filter(d => vizinhos.has(d.dispositivo.trim().toUpperCase()));
+      let idsPermitidosNoFoco = null;
+
+      if (principal) {
+        const maxAcima = Math.max(0, Number(document.getElementById('niveis-acima').value) || 0);
+        const maxAbaixo = Math.max(0, Number(document.getElementById('niveis-abaixo').value) || 0);
+
+        idsPermitidosNoFoco = new Set([tagFoco]);
+
+        let filaAcima = [{ id: tagFoco, dist: 0 }];
+        const visitadosAcima = new Set([tagFoco]);
+        while (filaAcima.length > 0) {
+          const { id, dist } = filaAcima.shift();
+          if (dist < maxAcima && paisDe[id]) {
+            paisDe[id].forEach(pai => {
+              idsPermitidosNoFoco.add(pai);
+              if (!visitadosAcima.has(pai)) {
+                visitadosAcima.add(pai);
+                filaAcima.push({ id: pai, dist: dist + 1 });
+              }
+            });
+          }
         }
+
+        let filaAbaixo = [{ id: tagFoco, dist: 0 }];
+        const visitadosAbaixo = new Set([tagFoco]);
+        while (filaAbaixo.length > 0) {
+          const { id, dist } = filaAbaixo.shift();
+          if (dist < maxAbaixo && filhosDe[id]) {
+            filhosDe[id].forEach(filho => {
+              idsPermitidosNoFoco.add(filho);
+              if (!visitadosAbaixo.has(filho)) {
+                visitadosAbaixo.add(filho);
+                filaAbaixo.push({ id: filho, dist: dist + 1 });
+              }
+            });
+          }
+        }
+
+        listaBase = db.dispositivos.filter(d => idsPermitidosNoFoco.has(d.dispositivo.trim().toUpperCase()));
       } else if (localFiltro) {
         listaBase = db.dispositivos.filter(d => (d.local || '').trim().toUpperCase() === localFiltro);
       }
 
-      // 1. Cria os nós principais (com destaque visual se for a TAG focada)
       listaBase.forEach(disp => {
         const id = disp.dispositivo.trim().toUpperCase();
         const mod = db.modelos.find(m => m.modelo.trim().toUpperCase() === disp.modelo.trim().toUpperCase());
@@ -335,7 +476,6 @@
         });
       });
 
-      // 2. Cria as linhas filtrando pelos Tipos de Cabo marcados
       listaBase.forEach(disp => {
         const origem = disp.dispositivo.trim().toUpperCase();
         const modOrigem = db.modelos.find(m => m.modelo.trim().toUpperCase() === disp.modelo.trim().toUpperCase());
@@ -345,6 +485,8 @@
         Object.keys(conexoes).forEach(portaOrigem => {
           const destino = (conexoes[portaOrigem] || '').trim().toUpperCase();
           if (!destino) return;
+
+          if (idsPermitidosNoFoco && !idsPermitidosNoFoco.has(destino)) return;
 
           const itemDesc = descOrigem.find(d => parsePortaModelo(d).nome.toUpperCase() === portaOrigem);
           const infoPortaOrigem = itemDesc ? parsePortaModelo(itemDesc) : { isSuperior: false, tipoCabo: '' };
@@ -421,7 +563,6 @@
         });
       });
 
-      // 3. Calcula o degrau exato (Pai + 1)
       const todosIds = Array.from(nodesMap.keys());
       const filhosPorPai = {};
       const temPai = new Set();
@@ -501,6 +642,9 @@
         }
       });
     }
+
+    window.addEventListener('online', atualizarStatusUI);
+    window.addEventListener('offline', atualizarStatusUI);
 
     iniciar();
   </script>

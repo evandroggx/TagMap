@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Importar / Exportar Excel - Gestão de Conexões</title>
+  <script src="config.js"></script>
+  <script src="xlsx.full.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+    .user-badge { background: rgba(255,255,255,0.25); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 10px 4px; text-align: center; background: #e9ecef; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
+    .tab.active { background: #0066cc; color: white; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
+    p.desc-ajuda { font-size: 13px; color: #555; margin: 0 0 12px 0; line-height: 1.4; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input[type="file"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; background: #fff; font-size: 14px; width: 100%; box-sizing: border-box; }
+    .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
+    .btn-success { background: #198754; color: white; }
+    .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .log-box { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px; font-size: 13px; max-height: 220px; overflow-y: auto; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+  <div id="barra-status" class="status-bar" style="background:#e9ecef;">
+    <span id="texto-rede">Carregando...</span>
+    <span id="badge-usuario" class="user-badge" onclick="sairDaConta()">🔒 ...</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab" onclick="window.location.href='index.html'">Consultar</div>
+    <div class="tab" onclick="window.location.href='topologia.html'">Topologia</div>
+    <div class="tab active" onclick="window.location.href='index.html?aba=edicao'">Edição</div>
+    <div class="tab" onclick="window.location.href='index.html?aba=perfil'">Perfil</div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <strong style="font-size:16px; color:#0066cc;">📊 Importar / Exportar Excel</strong>
+    <a href="index.html?aba=edicao" class="btn btn-sec btn-sm" style="text-decoration:none;">&larr; Painel Edição</a>
+  </div>
+
+  <!-- EXPORTAR -->
+  <div class="box">
+    <label>📤 Exportar Base para Excel (.xlsx)</label>
+    <p class="desc-ajuda">
+      Gera uma planilha com <strong>uma aba para cada Modelo</strong> cadastrado. Cada aba já vem formatada com as colunas <strong>TAG, LOCAL, DESC 1 a DESC 5</strong> e as portas exatas daquele modelo.
+    </p>
+    <button class="btn btn-success" style="width:100%;" onclick="exportarExcel()">Baixar Planilha (.xlsx)</button>
+  </div>
+
+  <!-- IMPORTAR -->
+  <div class="box" style="margin-bottom:0;">
+    <label>📥 Importar TAGs do Excel (.xlsx)</label>
+    <p class="desc-ajuda">
+      Selecione a planilha preenchida (o nome de cada aba deve corresponder ao nome do <strong>Modelo</strong>). TAGs existentes serão atualizadas e novas serão criadas.
+    </p>
+    <div class="row">
+      <input type="file" id="input-arquivo-excel" accept=".xlsx, .xls" />
+    </div>
+    <button class="btn" style="width:100%;" onclick="processarArquivoExcel()">Importar e Sincronizar Dados</button>
+
+    <div id="resultado-importacao" class="log-box" style="display:none;"></div>
+  </div>
+
+  <script>
+    let db = JSON.parse(localStorage.getItem(CHAVE_DB_CACHE)) || { dispositivos: [], modelos: [], usuarios: [], tiposCabo: [] };
+    let filaPendente = JSON.parse(localStorage.getItem(CHAVE_FILA_SYNC)) || [];
+    let usuarioLogado = JSON.parse(localStorage.getItem(CHAVE_USUARIO)) || null;
+
+    if (!API_URL || !BASE_ATIVA || !usuarioLogado || !usuarioLogado.importExport) {
+      window.location.href = 'index.html';
+    }
+
+    function atualizarStatusUI() {
+      const barra = document.getElementById('barra-status');
+      const txtRede = document.getElementById('texto-rede');
+      const badgeUser = document.getElementById('badge-usuario');
+
+      if (!navigator.onLine) {
+        barra.style.background = '#dc3545';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Offline (${filaPendente.length} pend.)`;
+      } else if (filaPendente.length > 0) {
+        barra.style.background = '#ffc107';
+        barra.style.color = '#000';
+        txtRede.innerText = `Sincronizando (${filaPendente.length})...`;
+      } else {
+        barra.style.background = '#198754';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Online • ${BASE_ATIVA.nome}`;
+      }
+
+      if (usuarioLogado) {
+        badgeUser.innerText = `👤 ${usuarioLogado.nome} (Sair)`;
+      }
+    }
+
+    function sairDaConta() {
+      if (confirm(`Deseja sair da conta de ${usuarioLogado.nome}?`)) {
+        localStorage.removeItem(CHAVE_USUARIO);
+        window.location.href = 'index.html';
+      }
+    }
+
+    function parsePortaModelo(textoBruto) {
+      const partes = String(textoBruto || '').split(':');
+      return { nome: partes[0].trim() };
+    }
+
+    function sanitizarNomeAba(nome) {
+      return String(nome || 'Modelo').replace(/[\\\/\?\*\[\]\:]/g, '_').substring(0, 31);
+    }
+
+    function exportarExcel() {
+      if (typeof XLSX === 'undefined') {
+        return alert("Biblioteca Excel (xlsx.full.min.js) não encontrada na pasta.");
+      }
+      if (!db.modelos || db.modelos.length === 0) {
+        return alert("Nenhum modelo cadastrado para exportar.");
+      }
+
+      const wb = XLSX.utils.book_new();
+      const modelosOrdenados = [...db.modelos].sort((a, b) => a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true }));
+
+      modelosOrdenados.forEach(mod => {
+        const portasMod = (mod.descricoes || []).map(d => parsePortaModelo(d).nome.toUpperCase());
+        const cabecalho = ['TAG', 'LOCAL', 'DESC 1', 'DESC 2', 'DESC 3', 'DESC 4', 'DESC 5', ...portasMod];
+        const linhas = [cabecalho];
+
+        const dispsDoModelo = (db.dispositivos || [])
+          .filter(d => d.modelo.trim().toUpperCase() === mod.modelo.trim().toUpperCase())
+          .sort((a, b) => a.dispositivo.localeCompare(b.dispositivo, 'pt-BR', { numeric: true }));
+
+        dispsDoModelo.forEach(disp => {
+          const descs = disp.descricoes || ["", "", "", "", ""];
+          const con = disp.conexoes || {};
+          const valoresPortas = portasMod.map(p => con[p] || '');
+          linhas.push([
+            disp.dispositivo,
+            disp.local || '',
+            descs[0] || '',
+            descs[1] || '',
+            descs[2] || '',
+            descs[3] || '',
+            descs[4] || '',
+            ...valoresPortas
+          ]);
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(linhas);
+        XLSX.utils.book_append_sheet(wb, ws, sanitizarNomeAba(mod.modelo));
+      });
+
+      const dataHoje = new Date().toISOString().slice(0, 10);
+      const nomeArquivoBase = BASE_ATIVA.nome.replace(/[^a-zA-Z0-9_-]/g, '_');
+      XLSX.writeFile(wb, `Base_${nomeArquivoBase}_${dataHoje}.xlsx`);
+    }
+
+    function processarArquivoExcel() {
+      if (typeof XLSX === 'undefined') {
+        return alert("Biblioteca Excel (xlsx.full.min.js) não encontrada na pasta.");
+      }
+
+      const input = document.getElementById('input-arquivo-excel');
+      if (!input.files || input.files.length === 0) {
+        return alert("Selecione um arquivo .xlsx primeiro.");
+      }
+
+      const logBox = document.getElementById('resultado-importacao');
+      logBox.style.display = 'block';
+      logBox.innerHTML = '⏳ Lendo planilha...';
+
+      const leitor = new FileReader();
+      leitor.onload = function(e) {
+        try {
+          const dadosBin = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(dadosBin, { type: 'array' });
+
+          const registrosImportados = [];
+          const avisos = [];
+
+          workbook.SheetNames.forEach(nomeAba => {
+            const modEncontrado = db.modelos.find(
+              m => sanitizarNomeAba(m.modelo).toUpperCase() === nomeAba.trim().toUpperCase()
+            );
+
+            if (!modEncontrado) {
+              avisos.push(`⚠️ Aba "${nomeAba}" ignorada (Modelo não cadastrado no sistema).`);
+              return;
+            }
+
+            const ws = workbook.Sheets[nomeAba];
+            const matriz = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            if (matriz.length < 2) return;
+
+            const cabecalho = matriz[0].map(c => String(c || '').trim().toUpperCase());
+            const idxTag = cabecalho.indexOf('TAG');
+            if (idxTag === -1) {
+              avisos.push(`⚠️ Aba "${nomeAba}" ignorada (Coluna "TAG" não encontrada na linha 1).`);
+              return;
+            }
+
+            const idxLocal = cabecalho.indexOf('LOCAL');
+            const idxDesc = [1, 2, 3, 4, 5].map(n => cabecalho.indexOf(`DESC ${n}`));
+
+            const portasValidasMod = new Set(
+              (modEncontrado.descricoes || []).map(d => parsePortaModelo(d).nome.toUpperCase())
+            );
+
+            const colsPortas = [];
+            cabecalho.forEach((colNome, idx) => {
+              if (portasValidasMod.has(colNome)) {
+                colsPortas.push({ nomePorta: colNome, idx });
+              }
+            });
+
+            for (let r = 1; r < matriz.length; r++) {
+              const linha = matriz[r];
+              const tag = String(linha[idxTag] || '').trim().toUpperCase();
+              if (!tag) continue;
+
+              const local = idxLocal > -1 ? String(linha[idxLocal] || '').trim().toUpperCase() : '';
+              const descricoes = idxDesc.map(idx => (idx > -1 ? String(linha[idx] || '').trim() : ''));
+              const conexoes = {};
+
+              colsPortas.forEach(cp => {
+                const destino = String(linha[cp.idx] || '').trim().toUpperCase();
+                if (destino) {
+                  conexoes[cp.nomePorta] = destino;
+                }
+              });
+
+              registrosImportados.push({
+                dispositivo: tag,
+                modelo: modEncontrado.modelo,
+                local,
+                descricoes,
+                conexoes
+              });
+            }
+          });
+
+          if (registrosImportados.length === 0) {
+            logBox.innerHTML = `<strong>❌ Nenhum registro válido encontrado.</strong><br>${avisos.join('<br>')}`;
+            return;
+          }
+
+          registrosImportados.forEach(reg => {
+            const existente = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === reg.dispositivo);
+            if (existente) {
+              existente.modelo = reg.modelo;
+              existente.local = reg.local;
+              existente.descricoes = reg.descricoes;
+              existente.conexoes = reg.conexoes;
+            } else {
+              db.dispositivos.push(reg);
+            }
+          });
+
+          localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+
+          filaPendente.push({
+            acao: 'importar_lote',
+            registros: registrosImportados,
+            auth: { usuario: usuarioLogado.usuario, senhaHash: usuarioLogado.senhaHash }
+          });
+          localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+
+          let htmlResumo = `<strong>✔ ${registrosImportados.length} TAGs processadas com sucesso!</strong>`;
+          if (avisos.length > 0) {
+            htmlResumo += `<br><br>${avisos.join('<br>')}`;
+          }
+          logBox.innerHTML = htmlResumo;
+          input.value = '';
+
+          sincronizarFila();
+        } catch (err) {
+          logBox.innerHTML = `❌ Erro ao ler arquivo Excel: ${err.message}`;
+        }
+      };
+
+      leitor.readAsArrayBuffer(input.files[0]);
+    }
+
+    async function sincronizarFila() {
+      atualizarStatusUI();
+      if (!navigator.onLine || filaPendente.length === 0) return;
+
+      while (filaPendente.length > 0) {
+        const item = filaPendente[0];
+        try {
+          const resp = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(item)
+          });
+          const resJson = await resp.json();
+          if (resJson.status === 'erro') {
+            alert(`⚠️ Ação recusada pelo servidor: ${resJson.mensagem}`);
+          }
+          filaPendente.shift();
+          localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+        } catch (err) {
+          break;
+        }
+      }
+      atualizarStatusUI();
+    }
+
+    window.addEventListener('online', sincronizarFila);
+    window.addEventListener('offline', atualizarStatusUI);
+
+    atualizarStatusUI();
+    if (navigator.onLine && filaPendente.length > 0) {
+      sincronizarFila();
+    } else if (navigator.onLine) {
+      fetch(API_URL)
+        .then(r => r.json())
+        .then(dados => {
+          db = dados;
+          localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+        });
+    }
+  </script>
+</body>
+</html>

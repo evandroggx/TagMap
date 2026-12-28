@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerenciar Usuários - Gestão de Conexões</title>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+    .user-badge { background: rgba(255,255,255,0.25); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 10px 4px; text-align: center; background: #e9ecef; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
+    .tab.active { background: #0066cc; color: white; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; width: 100%; box-sizing: border-box; }
+    .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
+    .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
+    .btn-danger { background: #dc3545; color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    .check-row { display: flex; align-items: center; gap: 10px; background: #fff; padding: 10px; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 8px; cursor: pointer; font-size: 14px; font-weight: bold; }
+    .check-row input[type="checkbox"] { width: 18px; height: 18px; flex: none; margin: 0; }
+  </style>
+</head>
+<body>
+
+  <div id="barra-status" class="status-bar" style="background:#e9ecef;">
+    <span id="texto-rede">Carregando...</span>
+    <span id="badge-usuario" class="user-badge" onclick="sairDaConta()">🔒 ...</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab" onclick="window.location.href='index.html'">Consultar</div>
+    <div class="tab" onclick="window.location.href='topologia.html'">Topologia</div>
+    <div class="tab active" onclick="window.location.href='index.html?aba=edicao'">Edição</div>
+    <div class="tab" onclick="window.location.href='index.html?aba=perfil'">Perfil</div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <strong style="font-size:16px; color:#0066cc;">👥 Gerenciar Usuários</strong>
+    <a href="index.html?aba=edicao" class="btn btn-sec btn-sm" style="text-decoration:none;">&larr; Painel Edição</a>
+  </div>
+
+  <!-- SELECIONAR USUÁRIO EXISTENTE -->
+  <div class="box">
+    <label>Selecionar Usuário Existente:</label>
+    <div class="row" style="margin-bottom:0;">
+      <select id="select-edit-user" onchange="prepararEdicaoUsuario()">
+        <option value="">Selecione um usuário para editar ou crie novo abaixo...</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- FORMULÁRIO DE CADASTRO / EDIÇÃO DE USUÁRIO -->
+  <div class="box" id="box-form-user" style="margin-bottom:0;">
+    <label id="titulo-form-user">Cadastrar Novo Usuário</label>
+    <input type="hidden" id="edit-user-original" />
+    <div class="row"><input type="text" id="novo-user-login" placeholder="Login de acesso (ex: joao.silva)" /></div>
+    <div class="row"><input type="text" id="novo-user-nome" placeholder="Nome completo (ex: João Silva)" /></div>
+    <div class="row"><input type="password" id="novo-user-senha" placeholder="Senha (deixe em branco p/ manter atual)" /></div>
+
+    <label style="margin-top:12px; margin-bottom:8px; color:#444;">Níveis de Permissão:</label>
+
+    <label class="check-row">
+      <input type="checkbox" id="chk-edita-tags" />
+      <span>🏷️ Gerenciar TAGs (Criar e editar equipamentos)</span>
+    </label>
+
+    <label class="check-row">
+      <input type="checkbox" id="chk-edita-modelos" />
+      <span>🧩 Gerenciar Modelos (Portas e cores)</span>
+    </label>
+
+    <label class="check-row">
+      <input type="checkbox" id="chk-edita-cabos" />
+      <span>🔌 Gerenciar Cabos / Protocolos</span>
+    </label>
+
+    <label class="check-row">
+      <input type="checkbox" id="chk-admin-usuarios" />
+      <span>👥 Administrar Usuários e Permissões</span>
+    </label>
+
+    <label class="check-row">
+      <input type="checkbox" id="chk-import-export" />
+      <span>📊 Importar / Exportar Planilha Excel</span>
+    </label>
+
+    <div class="row" style="margin-top:14px; margin-bottom:0;">
+      <button class="btn" style="flex:2;" id="btn-salvar-user" onclick="salvarUsuario()">Salvar Usuário</button>
+      <button class="btn btn-danger" style="flex:1; display:none;" id="btn-excluir-user" onclick="excluirUsuario()">Excluir</button>
+      <button class="btn btn-sec" style="flex:1; display:none;" id="btn-cancelar-user" onclick="cancelarEdicaoUsuario()">Cancelar</button>
+    </div>
+  </div>
+
+  <script>
+    let db = JSON.parse(localStorage.getItem(CHAVE_DB_CACHE)) || { dispositivos: [], modelos: [], usuarios: [], tiposCabo: [] };
+    let filaPendente = JSON.parse(localStorage.getItem(CHAVE_FILA_SYNC)) || [];
+    let usuarioLogado = JSON.parse(localStorage.getItem(CHAVE_USUARIO)) || null;
+
+    if (!API_URL || !BASE_ATIVA || !usuarioLogado || !usuarioLogado.adminUsuarios) {
+      window.location.href = 'index.html';
+    }
+
+    async function gerarHashSHA256(texto) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(String(texto));
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function atualizarStatusUI() {
+      const barra = document.getElementById('barra-status');
+      const txtRede = document.getElementById('texto-rede');
+      const badgeUser = document.getElementById('badge-usuario');
+
+      if (!navigator.onLine) {
+        barra.style.background = '#dc3545';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Offline (${filaPendente.length} pend.)`;
+      } else if (filaPendente.length > 0) {
+        barra.style.background = '#ffc107';
+        barra.style.color = '#000';
+        txtRede.innerText = `Sincronizando (${filaPendente.length})...`;
+      } else {
+        barra.style.background = '#198754';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Online • ${BASE_ATIVA.nome}`;
+      }
+
+      if (usuarioLogado) {
+        badgeUser.innerText = `👤 ${usuarioLogado.nome} (Sair)`;
+      }
+    }
+
+    function sairDaConta() {
+      if (confirm(`Deseja sair da conta de ${usuarioLogado.nome}?`)) {
+        localStorage.removeItem(CHAVE_USUARIO);
+        window.location.href = 'index.html';
+      }
+    }
+
+    async function processarFila() {
+      if (!navigator.onLine || filaPendente.length === 0) {
+        atualizarStatusUI();
+        return;
+      }
+      atualizarStatusUI();
+      while (filaPendente.length > 0) {
+        const item = filaPendente[0];
+        try {
+          const resp = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(item)
+          });
+          const resJson = await resp.json();
+          if (resJson.status === 'erro') {
+            alert(`⚠️ Ação recusada pelo servidor: ${resJson.mensagem}`);
+          }
+          filaPendente.shift();
+          localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+        } catch (err) {
+          break;
+        }
+      }
+      sincronizarBase();
+    }
+
+    function sincronizarBase() {
+      atualizarStatusUI();
+      atualizarListas();
+
+      if (navigator.onLine && filaPendente.length === 0) {
+        fetch(API_URL)
+          .then(res => res.json())
+          .then(dados => {
+            db = dados;
+            localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+            atualizarListas();
+            atualizarStatusUI();
+          });
+      }
+    }
+
+    function enfileirarAcao(payload) {
+      if (usuarioLogado) {
+        payload.auth = { usuario: usuarioLogado.usuario, senhaHash: usuarioLogado.senhaHash };
+      }
+      filaPendente.push(payload);
+      localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+    }
+
+    function prepararEdicaoUsuario() {
+      const uSel = document.getElementById('select-edit-user').value;
+      if (!uSel) { cancelarEdicaoUsuario(); return; }
+      const u = (db.usuarios || []).find(item => item.usuario === uSel);
+      if (!u) return;
+
+      document.getElementById('titulo-form-user').innerText = `Editando Usuário: ${u.usuario}`;
+      document.getElementById('edit-user-original').value = u.usuario;
+      document.getElementById('novo-user-login').value = u.usuario;
+      document.getElementById('novo-user-nome').value = u.nome;
+      document.getElementById('novo-user-senha').value = '';
+
+      document.getElementById('chk-edita-tags').checked = !!u.editaTags;
+      document.getElementById('chk-edita-modelos').checked = !!u.editaModelos;
+      document.getElementById('chk-edita-cabos').checked = !!u.editaCabos;
+      document.getElementById('chk-admin-usuarios').checked = !!u.adminUsuarios;
+      document.getElementById('chk-import-export').checked = !!u.importExport;
+
+      document.getElementById('btn-salvar-user').innerText = 'Salvar Alterações';
+      document.getElementById('btn-cancelar-user').style.display = 'inline-block';
+      document.getElementById('btn-excluir-user').style.display =
+        (u.usuario.toLowerCase() !== usuarioLogado.usuario.toLowerCase()) ? 'inline-block' : 'none';
+    }
+
+    function cancelarEdicaoUsuario() {
+      document.getElementById('titulo-form-user').innerText = 'Cadastrar Novo Usuário';
+      document.getElementById('edit-user-original').value = '';
+      document.getElementById('novo-user-login').value = '';
+      document.getElementById('novo-user-nome').value = '';
+      document.getElementById('novo-user-senha').value = '';
+
+      document.getElementById('chk-edita-tags').checked = false;
+      document.getElementById('chk-edita-modelos').checked = false;
+      document.getElementById('chk-edita-cabos').checked = false;
+      document.getElementById('chk-admin-usuarios').checked = false;
+      document.getElementById('chk-import-export').checked = false;
+
+      document.getElementById('select-edit-user').value = '';
+      document.getElementById('btn-salvar-user').innerText = 'Salvar Usuário';
+      document.getElementById('btn-cancelar-user').style.display = 'none';
+      document.getElementById('btn-excluir-user').style.display = 'none';
+    }
+
+    async function salvarUsuario() {
+      const usuarioOriginal = document.getElementById('edit-user-original').value;
+      const usuario = document.getElementById('novo-user-login').value.trim();
+      const nome = document.getElementById('novo-user-nome').value.trim();
+      const senhaDigitada = document.getElementById('novo-user-senha').value.trim();
+
+      const editaTags = document.getElementById('chk-edita-tags').checked;
+      const editaModelos = document.getElementById('chk-edita-modelos').checked;
+      const editaCabos = document.getElementById('chk-edita-cabos').checked;
+      const adminUsuarios = document.getElementById('chk-admin-usuarios').checked;
+      const importExport = document.getElementById('chk-import-export').checked;
+
+      if (!usuario || !nome) return alert("Preencha o login e o nome do usuário.");
+      if (!usuarioOriginal && !senhaDigitada) return alert("Defina uma senha para o novo usuário.");
+
+      const jaExiste = (db.usuarios || []).some(u =>
+        u.usuario.toLowerCase() === usuario.toLowerCase() &&
+        u.usuario.toLowerCase() !== usuarioOriginal.toLowerCase()
+      );
+      if (jaExiste) return alert(`🚫 O login "${usuario}" já está em uso!`);
+
+      const novaSenhaHash = senhaDigitada ? await gerarHashSHA256(senhaDigitada) : '';
+
+      if (usuarioOriginal) {
+        const uAntigo = db.usuarios.find(u => u.usuario === usuarioOriginal);
+        if (uAntigo) {
+          uAntigo.usuario = usuario;
+          uAntigo.nome = nome;
+          if (novaSenhaHash) uAntigo.senhaHash = novaSenhaHash;
+          uAntigo.editaTags = editaTags;
+          uAntigo.editaModelos = editaModelos;
+          uAntigo.editaCabos = editaCabos;
+          uAntigo.adminUsuarios = adminUsuarios;
+          uAntigo.importExport = importExport;
+
+          if (usuarioOriginal.toLowerCase() === usuarioLogado.usuario.toLowerCase()) {
+            usuarioLogado = { ...uAntigo };
+            localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
+          }
+        }
+      } else {
+        db.usuarios.push({
+          usuario, senhaHash: novaSenhaHash, nome,
+          editaTags, editaModelos, editaCabos, adminUsuarios, importExport
+        });
+      }
+
+      enfileirarAcao({
+        acao: 'salvar_usuario',
+        usuarioOriginal, usuario, nome, novaSenhaHash,
+        editaTags, editaModelos, editaCabos, adminUsuarios, importExport
+      });
+
+      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+      cancelarEdicaoUsuario();
+      atualizarListas();
+      processarFila();
+      alert("✔ Usuário salvo com sucesso!");
+    }
+
+    function excluirUsuario() {
+      const usuarioAlvo = document.getElementById('edit-user-original').value;
+      if (!usuarioAlvo) return;
+      if (usuarioAlvo.toLowerCase() === usuarioLogado.usuario.toLowerCase()) {
+        return alert("Você não pode excluir seu próprio usuário logado.");
+      }
+      if (!confirm(`Tem certeza que deseja excluir permanentemente o usuário "${usuarioAlvo}"?`)) return;
+
+      db.usuarios = db.usuarios.filter(u => u.usuario !== usuarioAlvo);
+      enfileirarAcao({ acao: 'excluir_usuario', usuarioAlvo });
+      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+      cancelarEdicaoUsuario();
+      atualizarListas();
+      processarFila();
+      alert("✔ Usuário excluído.");
+    }
+
+    function atualizarListas() {
+      if (db.usuarios) {
+        db.usuarios.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+      }
+
+      const selUser = document.getElementById('select-edit-user');
+      const valUser = selUser.value;
+      selUser.innerHTML = '<option value="">Selecione um usuário para editar ou crie novo abaixo...</option>';
+      (db.usuarios || []).forEach(u => {
+        selUser.innerHTML += `<option value="${u.usuario}">${u.nome} (${u.usuario})</option>`;
+      });
+      selUser.value = valUser;
+    }
+
+    window.addEventListener('online', processarFila);
+    window.addEventListener('offline', atualizarStatusUI);
+
+    sincronizarBase();
+    if (navigator.onLine && filaPendente.length > 0) processarFila();
+  </script>
+</body>
+</html>

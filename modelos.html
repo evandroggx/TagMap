@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerenciar Modelos - Gestão de Conexões</title>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+    .user-badge { background: rgba(255,255,255,0.25); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 10px 4px; text-align: center; background: #e9ecef; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
+    .tab.active { background: #0066cc; color: white; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; width: 100%; box-sizing: border-box; }
+    .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
+    .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    .rgb-box { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px; margin-top: 8px; }
+    .rgb-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px; font-weight: bold; }
+    .rgb-row input[type="range"] { flex: 1; padding: 0; margin: 0; }
+    .rgb-val { width: 32px; text-align: right; font-family: monospace; }
+    .preview-cor-box { margin-top: 10px; padding: 12px; border-radius: 6px; text-align: center; font-weight: bold; font-size: 15px; border: 2px solid rgba(0,0,0,0.2); }
+  </style>
+</head>
+<body>
+
+  <div id="barra-status" class="status-bar" style="background:#e9ecef;">
+    <span id="texto-rede">Carregando...</span>
+    <span id="badge-usuario" class="user-badge" onclick="sairDaConta()">🔒 ...</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab" onclick="window.location.href='index.html'">Consultar</div>
+    <div class="tab" onclick="window.location.href='topologia.html'">Topologia</div>
+    <div class="tab active" onclick="window.location.href='index.html?aba=edicao'">Edição</div>
+    <div class="tab" onclick="window.location.href='index.html?aba=perfil'">Perfil</div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <strong style="font-size:16px; color:#0066cc;">🧩 Gerenciar Modelos</strong>
+    <a href="index.html?aba=edicao" class="btn btn-sec btn-sm" style="text-decoration:none;">&larr; Painel Edição</a>
+  </div>
+
+  <div class="box">
+    <label>Buscar Modelo para Editar:</label>
+    <div class="row" style="margin-bottom:0;">
+      <input type="text" id="busca-edit-mod" list="sugestoes-modelos" placeholder="Selecione ou digite o modelo..." oninput="buscarParaEditarMod()" />
+      <datalist id="sugestoes-modelos"></datalist>
+      <button class="btn btn-sec" onclick="limparBuscaEditMod()">Limpar</button>
+    </div>
+  </div>
+
+  <div class="box" id="box-form-mod" style="margin-bottom:0;">
+    <label id="titulo-form-mod">Cadastrar Novo Modelo</label>
+    <input type="hidden" id="edit-mod-original" />
+    <div class="row">
+      <input type="text" id="novo-mod-nome" placeholder="Nome do Modelo (ex: F2-JBSC-8)" oninput="atualizarPreviewCor()" />
+    </div>
+
+    <div class="rgb-box">
+      <label style="margin-bottom:8px;">Cor da Caixa na Topologia (RGB):</label>
+      <div class="rgb-row">
+        <span style="color:#dc3545; width:16px;">R</span>
+        <input type="range" id="rgb-r" min="0" max="255" value="0" oninput="atualizarPreviewCor()" />
+        <span class="rgb-val" id="val-r">0</span>
+      </div>
+      <div class="rgb-row">
+        <span style="color:#198754; width:16px;">G</span>
+        <input type="range" id="rgb-g" min="0" max="255" value="102" oninput="atualizarPreviewCor()" />
+        <span class="rgb-val" id="val-g">102</span>
+      </div>
+      <div class="rgb-row">
+        <span style="color:#0d6efd; width:16px;">B</span>
+        <input type="range" id="rgb-b" min="0" max="255" value="204" oninput="atualizarPreviewCor()" />
+        <span class="rgb-val" id="val-b">204</span>
+      </div>
+
+      <div class="row" style="margin-top:8px; margin-bottom:0;">
+        <select id="cor-fonte" onchange="atualizarPreviewCor()">
+          <option value="1">Texto Branco</option>
+          <option value="0">Texto Preto</option>
+        </select>
+      </div>
+
+      <div id="preview-cor" class="preview-cor-box" style="background:#0066cc; color:#ffffff;">
+        EXEMPLO DE TAG
+      </div>
+    </div>
+    
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; margin-bottom:6px;">
+      <label style="margin:0;">⬆️ Conexões Superiores (Entradas / Trunk):</label>
+      <input type="number" id="qtd-mod-sup" min="0" max="30" value="0" style="max-width:75px; padding:6px; text-align:center;" oninput="gerarLinhasPortasModelo('sup')" />
+    </div>
+    <div id="lista-inputs-sup"></div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; margin-bottom:6px;">
+      <label style="margin:0;">⬇️ Conexões Inferiores (Saídas / Campo):</label>
+      <input type="number" id="qtd-mod-inf" min="0" max="60" value="0" style="max-width:75px; padding:6px; text-align:center;" oninput="gerarLinhasPortasModelo('inf')" />
+    </div>
+    <div id="lista-inputs-inf"></div>
+
+    <div class="row" style="margin-top:14px; margin-bottom:0;">
+      <button class="btn" style="flex:2;" id="btn-salvar-mod" onclick="salvarModelo()">Salvar Modelo</button>
+      <button class="btn btn-sec" style="flex:1; display:none;" id="btn-cancelar-mod" onclick="cancelarEdicaoMod()">Cancelar</button>
+    </div>
+  </div>
+
+  <script>
+    let db = JSON.parse(localStorage.getItem(CHAVE_DB_CACHE)) || { dispositivos: [], modelos: [], usuarios: [], tiposCabo: [] };
+    let filaPendente = JSON.parse(localStorage.getItem(CHAVE_FILA_SYNC)) || [];
+    let usuarioLogado = JSON.parse(localStorage.getItem(CHAVE_USUARIO)) || null;
+
+    if (!API_URL || !BASE_ATIVA || !usuarioLogado || !usuarioLogado.editaModelos) {
+      window.location.href = 'index.html';
+    }
+
+    function atualizarStatusUI() {
+      const barra = document.getElementById('barra-status');
+      const txtRede = document.getElementById('texto-rede');
+      const badgeUser = document.getElementById('badge-usuario');
+
+      if (!navigator.onLine) {
+        barra.style.background = '#dc3545';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Offline (${filaPendente.length} pend.)`;
+      } else if (filaPendente.length > 0) {
+        barra.style.background = '#ffc107';
+        barra.style.color = '#000';
+        txtRede.innerText = `Sincronizando (${filaPendente.length})...`;
+      } else {
+        barra.style.background = '#198754';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Online • ${BASE_ATIVA.nome}`;
+      }
+
+      if (usuarioLogado) {
+        badgeUser.innerText = `👤 ${usuarioLogado.nome} (Sair)`;
+      }
+    }
+
+    function sairDaConta() {
+      if (confirm(`Deseja sair da conta de ${usuarioLogado.nome}?`)) {
+        localStorage.removeItem(CHAVE_USUARIO);
+        window.location.href = 'index.html';
+      }
+    }
+
+    async function processarFila() {
+      if (!navigator.onLine || filaPendente.length === 0) {
+        atualizarStatusUI();
+        return;
+      }
+      atualizarStatusUI();
+      while (filaPendente.length > 0) {
+        const item = filaPendente[0];
+        try {
+          const resp = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(item)
+          });
+          const resJson = await resp.json();
+          if (resJson.status === 'erro') {
+            alert(`⚠️ Ação recusada pelo servidor: ${resJson.mensagem}`);
+          }
+          filaPendente.shift();
+          localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+        } catch (err) {
+          break;
+        }
+      }
+      sincronizarBase();
+    }
+
+    function sincronizarBase() {
+      atualizarStatusUI();
+      if (db.modelos.length > 0) atualizarListas();
+
+      if (navigator.onLine && filaPendente.length === 0) {
+        fetch(API_URL)
+          .then(res => res.json())
+          .then(dados => {
+            db = dados;
+            localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+            atualizarListas();
+            atualizarStatusUI();
+          });
+      }
+    }
+
+    function enfileirarAcao(payload) {
+      if (usuarioLogado) {
+        payload.auth = { usuario: usuarioLogado.usuario, senhaHash: usuarioLogado.senhaHash };
+      }
+      filaPendente.push(payload);
+      localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+    }
+
+    function parsePortaModelo(textoBruto) {
+      const partes = String(textoBruto || '').split(':');
+      const nome = partes[0].trim();
+      const dir = (partes[1] || 'OUT').trim().toUpperCase();
+      const tipoCabo = (partes[2] || '').trim();
+      return { nome, isSuperior: (dir === 'IN' || dir === 'SUP' || dir === 'UP'), tipoCabo };
+    }
+
+    function rgbParaHex(r, g, b) {
+      const toHex = (n) => Number(n).toString(16).padStart(2, '0');
+      return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toLowerCase();
+    }
+
+    function hexParaRgb(hex) {
+      const limpo = (hex || '#0066cc').replace('#', '');
+      if (limpo.length !== 6) return { r: 0, g: 102, b: 204 };
+      return {
+        r: parseInt(limpo.substring(0, 2), 16) || 0,
+        g: parseInt(limpo.substring(2, 4), 16) || 0,
+        b: parseInt(limpo.substring(4, 6), 16) || 0
+      };
+    }
+
+    function atualizarPreviewCor() {
+      const r = document.getElementById('rgb-r').value;
+      const g = document.getElementById('rgb-g').value;
+      const b = document.getElementById('rgb-b').value;
+      const fonteBranca = document.getElementById('cor-fonte').value === '1';
+      const nomeMod = document.getElementById('novo-mod-nome').value.trim().toUpperCase();
+
+      document.getElementById('val-r').innerText = r;
+      document.getElementById('val-g').innerText = g;
+      document.getElementById('val-b').innerText = b;
+
+      const hex = rgbParaHex(r, g, b);
+      const preview = document.getElementById('preview-cor');
+      preview.style.background = hex;
+      preview.style.color = fonteBranca ? '#ffffff' : '#000000';
+      preview.innerText = nomeMod ? `${nomeMod} (${hex})` : `EXEMPLO (${hex})`;
+    }
+
+    function buscarParaEditarMod() {
+      const termo = document.getElementById('busca-edit-mod').value.trim().toUpperCase();
+      const mod = db.modelos.find(m => m.modelo.trim().toUpperCase() === termo);
+      if (mod) prepararEdicaoMod(mod.modelo);
+    }
+
+    function limparBuscaEditMod() {
+      document.getElementById('busca-edit-mod').value = '';
+      cancelarEdicaoMod();
+    }
+
+    function montarOpcoesSelectCabo(idSelecionado = '') {
+      let html = '<option value="">Tipo Cabo (Padrão)</option>';
+      const cabosOrdenados = (db.tiposCabo || [])
+        .slice()
+        .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }));
+
+      cabosOrdenados.forEach(c => {
+        const sel = String(c.id) === String(idSelecionado) ? 'selected' : '';
+        html += `<option value="${c.id}" ${sel}>${c.descricao}</option>`;
+      });
+      return html;
+    }
+
+    function gerarLinhasPortasModelo(tipoDir, dadosExistentes = null) {
+      const isSup = tipoDir === 'sup';
+      const inputQtd = document.getElementById(isSup ? 'qtd-mod-sup' : 'qtd-mod-inf');
+      const container = document.getElementById(isSup ? 'lista-inputs-sup' : 'lista-inputs-inf');
+      const qtd = Math.max(0, Math.min(60, Number(inputQtd.value) || 0));
+
+      const atuais = dadosExistentes || Array.from(container.querySelectorAll('.linha-porta-mod')).map(row => ({
+        nome: row.querySelector('.inp-porta-nome').value,
+        tipoCabo: row.querySelector('.sel-porta-cabo').value
+      }));
+
+      container.innerHTML = '';
+      for (let i = 0; i < qtd; i++) {
+        const item = atuais[i] || { nome: '', tipoCabo: '' };
+        const placeholder = isSup ? `Ex: TIN${qtd > 1 ? i + 1 : ''}` : `Ex: S${i + 1}`;
+        container.innerHTML += `
+          <div class="row linha-porta-mod" style="margin-bottom:6px;">
+            <input type="text" class="inp-porta-nome" value="${item.nome}" placeholder="${placeholder}" style="flex:1;" />
+            <select class="sel-porta-cabo" style="flex:1.2;">${montarOpcoesSelectCabo(item.tipoCabo)}</select>
+          </div>`;
+      }
+    }
+
+    function prepararEdicaoMod(modeloOriginal) {
+      const mod = db.modelos.find(m => m.modelo === modeloOriginal);
+      if (!mod) return;
+      document.getElementById('titulo-form-mod').innerText = `Editando Modelo: ${mod.modelo}`;
+      document.getElementById('edit-mod-original').value = mod.modelo;
+      document.getElementById('novo-mod-nome').value = mod.modelo;
+
+      const partesCor = (mod.cor || '#0066cc,1').split(',');
+      const rgb = hexParaRgb(partesCor[0]);
+      document.getElementById('rgb-r').value = rgb.r;
+      document.getElementById('rgb-g').value = rgb.g;
+      document.getElementById('rgb-b').value = rgb.b;
+      document.getElementById('cor-fonte').value = (partesCor[1] || '1').trim() === '0' ? '0' : '1';
+      atualizarPreviewCor();
+
+      const listaSup = [];
+      const listaInf = [];
+      (mod.descricoes || []).forEach(desc => {
+        const info = parsePortaModelo(desc);
+        if (info.isSuperior) listaSup.push({ nome: info.nome, tipoCabo: info.tipoCabo });
+        else listaInf.push({ nome: info.nome, tipoCabo: info.tipoCabo });
+      });
+
+      document.getElementById('qtd-mod-sup').value = listaSup.length;
+      gerarLinhasPortasModelo('sup', listaSup);
+      document.getElementById('qtd-mod-inf').value = listaInf.length;
+      gerarLinhasPortasModelo('inf', listaInf);
+
+      document.getElementById('btn-salvar-mod').innerText = 'Salvar Alterações';
+      document.getElementById('btn-cancelar-mod').style.display = 'block';
+      document.getElementById('box-form-mod').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelarEdicaoMod() {
+      document.getElementById('titulo-form-mod').innerText = 'Cadastrar Novo Modelo';
+      document.getElementById('edit-mod-original').value = '';
+      document.getElementById('novo-mod-nome').value = '';
+      document.getElementById('qtd-mod-sup').value = 0;
+      document.getElementById('lista-inputs-sup').innerHTML = '';
+      document.getElementById('qtd-mod-inf').value = 0;
+      document.getElementById('lista-inputs-inf').innerHTML = '';
+      document.getElementById('rgb-r').value = 0;
+      document.getElementById('rgb-g').value = 102;
+      document.getElementById('rgb-b').value = 204;
+      document.getElementById('cor-fonte').value = '1';
+      atualizarPreviewCor();
+      document.getElementById('busca-edit-mod').value = '';
+      document.getElementById('btn-salvar-mod').innerText = 'Salvar Modelo';
+      document.getElementById('btn-cancelar-mod').style.display = 'none';
+    }
+
+    function salvarModelo() {
+      const modeloOriginal = document.getElementById('edit-mod-original').value;
+      const modelo = document.getElementById('novo-mod-nome').value.trim().toUpperCase();
+      const cor = `${rgbParaHex(document.getElementById('rgb-r').value, document.getElementById('rgb-g').value, document.getElementById('rgb-b').value)},${document.getElementById('cor-fonte').value}`;
+
+      if (!modelo) return alert("Preencha o nome do modelo.");
+      const modeloJaExiste = db.modelos.some(m =>
+        m.modelo.trim().toUpperCase() === modelo &&
+        m.modelo.trim().toUpperCase() !== modeloOriginal.trim().toUpperCase()
+      );
+      if (modeloJaExiste) return alert(`🚫 O Modelo "${modelo}" já está cadastrado na base!`);
+
+      const descricoes = [];
+      let erroNomeVazio = false;
+
+      document.querySelectorAll('#lista-inputs-sup .linha-porta-mod').forEach(row => {
+        const nome = row.querySelector('.inp-porta-nome').value.trim().toUpperCase();
+        const tipoCabo = row.querySelector('.sel-porta-cabo').value;
+        if (!nome) erroNomeVazio = true;
+        else descricoes.push(`${nome}:IN:${tipoCabo}`);
+      });
+
+      document.querySelectorAll('#lista-inputs-inf .linha-porta-mod').forEach(row => {
+        const nome = row.querySelector('.inp-porta-nome').value.trim().toUpperCase();
+        const tipoCabo = row.querySelector('.sel-porta-cabo').value;
+        if (!nome) erroNomeVazio = true;
+        else descricoes.push(`${nome}:OUT:${tipoCabo}`);
+      });
+
+      if (erroNomeVazio) return alert("Preencha o nome de todas as conexões adicionadas.");
+      if (descricoes.length === 0) return alert("Adicione pelo menos 1 conexão superior ou inferior.");
+
+      const qtd = descricoes.length;
+      if (modeloOriginal) {
+        const modAntigo = db.modelos.find(m => m.modelo === modeloOriginal);
+        if (modAntigo) {
+          modAntigo.modelo = modelo;
+          modAntigo.cor = cor;
+          modAntigo.qtd = qtd;
+          modAntigo.descricoes = descricoes;
+        }
+        enfileirarAcao({ acao: 'editar_modelo', modeloOriginal, modelo, cor, qtd, descricoes });
+      } else {
+        db.modelos.push({ modelo, cor, qtd, descricoes });
+        enfileirarAcao({ acao: 'novo_modelo', modelo, cor, qtd, descricoes });
+      }
+
+      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+      cancelarEdicaoMod();
+      atualizarListas();
+      processarFila();
+      alert("✔ Modelo salvo com sucesso!");
+    }
+
+    function atualizarListas() {
+      db.modelos.sort((a, b) => a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true }));
+      if (db.tiposCabo) db.tiposCabo.sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }));
+
+      const datalistMod = document.getElementById('sugestoes-modelos');
+      datalistMod.innerHTML = '';
+      db.modelos.forEach(m => {
+        datalistMod.innerHTML += `<option value="${m.modelo}">${m.qtd} conexões</option>`;
+      });
+    }
+
+    window.addEventListener('online', processarFila);
+    window.addEventListener('offline', atualizarStatusUI);
+
+    sincronizarBase();
+    if (navigator.onLine && filaPendente.length > 0) processarFila();
+  </script>
+</body>
+</html>

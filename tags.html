@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerenciar TAGs - Gestão de Conexões</title>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+    .user-badge { background: rgba(255,255,255,0.25); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 10px 4px; text-align: center; background: #e9ecef; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
+    .tab.active { background: #0066cc; color: white; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; width: 100%; box-sizing: border-box; }
+    .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
+    .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    .edit-slots-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .edit-slot-item { background: #fff; border: 1px solid #ddd; padding: 8px; border-radius: 6px; }
+    .edit-slot-item label { font-size: 12px; color: #555; margin-bottom: 4px; }
+    .edit-slot-item input { padding: 8px; font-size: 14px; }
+
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 9999; padding: 16px; box-sizing: border-box; }
+    .modal-box { background: #fff; border-radius: 10px; padding: 20px; width: 100%; max-width: 400px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); max-height: 85vh; overflow-y: auto; }
+    .modal-box h3 { margin: 0 0 8px 0; font-size: 18px; color: #222; }
+    .modal-box p { margin: 0 0 14px 0; font-size: 13px; color: #555; }
+    .modal-portas-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+    .btn-porta-livre { padding: 12px 8px; background: #0066cc; color: #fff; border: none; border-radius: 6px; font-weight: bold; font-size: 14px; cursor: pointer; text-align: center; }
+    .btn-porta-ocupada { padding: 12px 8px; background: #e9ecef; color: #777; border: 1px solid #ccc; border-radius: 6px; font-size: 12px; cursor: not-allowed; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <div id="barra-status" class="status-bar" style="background:#e9ecef;">
+    <span id="texto-rede">Carregando...</span>
+    <span id="badge-usuario" class="user-badge" onclick="sairDaConta()">🔒 ...</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab" onclick="window.location.href='index.html'">Consultar</div>
+    <div class="tab" onclick="window.location.href='topologia.html'">Topologia</div>
+    <div class="tab active" onclick="window.location.href='index.html?aba=edicao'">Edição</div>
+    <div class="tab" onclick="window.location.href='index.html?aba=perfil'">Perfil</div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <strong style="font-size:16px; color:#0066cc;">🏷️ Gerenciar TAGs</strong>
+    <a href="index.html?aba=edicao" class="btn btn-sec btn-sm" style="text-decoration:none;">&larr; Painel Edição</a>
+  </div>
+
+  <div class="box">
+    <label>Buscar TAG para Editar:</label>
+    <div class="row" style="margin-bottom:0;">
+      <input type="text" id="busca-edit-disp" list="sugestoes-dispositivos" placeholder="Selecione ou digite a TAG (ex: CJF100)" oninput="buscarParaEditarDisp()" />
+      <datalist id="sugestoes-dispositivos"></datalist>
+      <button class="btn btn-sec" onclick="limparBuscaEditDisp()">Limpar</button>
+    </div>
+  </div>
+
+  <div class="box" id="box-form-disp" style="margin-bottom:0;">
+    <label id="titulo-form-disp">Cadastrar Nova TAG</label>
+    <input type="hidden" id="edit-disp-original" />
+    <div class="row"><input type="text" id="novo-disp-nome" placeholder="TAG (ex: CJF101)" /></div>
+    <div class="row"><select id="novo-disp-modelo" onchange="renderizarCamposConexaoForm()"></select></div>
+    <div class="row"><input type="text" id="novo-disp-local" placeholder="Local (ex: FEL2)" /></div>
+    
+    <div class="row"><input type="text" id="novo-disp-desc1" placeholder="Descrição 1" /></div>
+    <div class="row"><input type="text" id="novo-disp-desc2" placeholder="Descrição 2" /></div>
+    <div class="row"><input type="text" id="novo-disp-desc3" placeholder="Descrição 3" /></div>
+    <div class="row"><input type="text" id="novo-disp-desc4" placeholder="Descrição 4" /></div>
+    <div class="row"><input type="text" id="novo-disp-desc5" placeholder="Descrição 5" /></div>
+
+    <div id="container-campos-conexoes" class="edit-slots-grid"></div>
+
+    <div class="row" style="margin-bottom:0;">
+      <button class="btn" style="flex:2;" id="btn-salvar-disp" onclick="salvarDispositivo()">Salvar TAG</button>
+      <button class="btn btn-sec" style="flex:1; display:none;" id="btn-cancelar-disp" onclick="cancelarEdicaoDisp()">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="modal-porta" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+      <h3 id="modal-porta-titulo">Conectar TAG</h3>
+      <p id="modal-porta-subtitulo">Selecione uma porta livre:</p>
+      <div id="modal-porta-lista" class="modal-portas-grid"></div>
+      <button class="btn btn-sec" style="width:100%;" id="btn-cancelar-modal-porta">Cancelar</button>
+    </div>
+  </div>
+
+  <script>
+    let db = JSON.parse(localStorage.getItem(CHAVE_DB_CACHE)) || { dispositivos: [], modelos: [], usuarios: [], tiposCabo: [] };
+    let filaPendente = JSON.parse(localStorage.getItem(CHAVE_FILA_SYNC)) || [];
+    let usuarioLogado = JSON.parse(localStorage.getItem(CHAVE_USUARIO)) || null;
+
+    if (!API_URL || !BASE_ATIVA || !usuarioLogado || !usuarioLogado.editaTags) {
+      window.location.href = 'index.html';
+    }
+
+    function atualizarStatusUI() {
+      const barra = document.getElementById('barra-status');
+      const txtRede = document.getElementById('texto-rede');
+      const badgeUser = document.getElementById('badge-usuario');
+
+      if (!navigator.onLine) {
+        barra.style.background = '#dc3545';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Offline (${filaPendente.length} pend.)`;
+      } else if (filaPendente.length > 0) {
+        barra.style.background = '#ffc107';
+        barra.style.color = '#000';
+        txtRede.innerText = `Sincronizando (${filaPendente.length})...`;
+      } else {
+        barra.style.background = '#198754';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Online • ${BASE_ATIVA.nome}`;
+      }
+
+      if (usuarioLogado) {
+        badgeUser.innerText = `👤 ${usuarioLogado.nome} (Sair)`;
+      }
+    }
+
+    function sairDaConta() {
+      if (confirm(`Deseja sair da conta de ${usuarioLogado.nome}?`)) {
+        localStorage.removeItem(CHAVE_USUARIO);
+        window.location.href = 'index.html';
+      }
+    }
+
+    async function processarFila() {
+      if (!navigator.onLine || filaPendente.length === 0) {
+        atualizarStatusUI();
+        return;
+      }
+      atualizarStatusUI();
+      while (filaPendente.length > 0) {
+        const item = filaPendente[0];
+        try {
+          const resp = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(item)
+          });
+          const resJson = await resp.json();
+          if (resJson.status === 'erro') {
+            alert(`⚠️ Ação recusada pelo servidor: ${resJson.mensagem}`);
+          }
+          filaPendente.shift();
+          localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+        } catch (err) {
+          break;
+        }
+      }
+      sincronizarBase();
+    }
+
+    function sincronizarBase() {
+      atualizarStatusUI();
+      if (db.dispositivos.length > 0) atualizarListas();
+
+      if (navigator.onLine && filaPendente.length === 0) {
+        fetch(API_URL)
+          .then(res => res.json())
+          .then(dados => {
+            db = dados;
+            localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+            atualizarListas();
+            atualizarStatusUI();
+          });
+      }
+    }
+
+    function enfileirarAcao(payload) {
+      if (usuarioLogado) {
+        payload.auth = { usuario: usuarioLogado.usuario, senhaHash: usuarioLogado.senhaHash };
+      }
+      filaPendente.push(payload);
+      localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+    }
+
+    function parsePortaModelo(textoBruto) {
+      const partes = String(textoBruto || '').split(':');
+      const nome = partes[0].trim();
+      const dir = (partes[1] || 'OUT').trim().toUpperCase();
+      const tipoCabo = (partes[2] || '').trim();
+      return { nome, isSuperior: (dir === 'IN' || dir === 'SUP' || dir === 'UP'), tipoCabo };
+    }
+
+    function obterNomeCabo(idCabo) {
+      if (!idCabo) return 'Padrão (Sem tipo)';
+      const cabo = (db.tiposCabo || []).find(c => String(c.id).trim() === String(idCabo).trim());
+      return cabo ? cabo.descricao : `Tipo ${idCabo}`;
+    }
+
+    function buscarParaEditarDisp() {
+      const termo = document.getElementById('busca-edit-disp').value.trim().toUpperCase();
+      const disp = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === termo);
+      if (disp) prepararEdicaoDisp(disp.dispositivo);
+    }
+
+    function limparBuscaEditDisp() {
+      document.getElementById('busca-edit-disp').value = '';
+      cancelarEdicaoDisp();
+    }
+
+    function renderizarCamposConexaoForm(conexoesObj = {}) {
+      const modeloSel = document.getElementById('novo-disp-modelo').value;
+      const container = document.getElementById('container-campos-conexoes');
+      container.innerHTML = '';
+      const mod = db.modelos.find(m => m.modelo.trim().toUpperCase() === modeloSel.trim().toUpperCase());
+      if (!mod) return;
+
+      const qtd = Number(mod.qtd) || 0;
+      for (let i = 0; i < qtd; i++) {
+        const infoPorta = parsePortaModelo(mod.descricoes[i] || `Con ${i + 1}`);
+        const label = infoPorta.nome;
+        const badgeDir = infoPorta.isSuperior ? '⬆️' : '⬇️';
+        const val = (conexoesObj && conexoesObj[label.toUpperCase()]) ? conexoesObj[label.toUpperCase()] : '';
+        container.innerHTML += `
+          <div class="edit-slot-item">
+            <label>${badgeDir} ${label}</label>
+            <input type="text" class="input-conexao-form" data-label="${label}" list="sugestoes-dispositivos" value="${val}" placeholder="Livre" />
+          </div>`;
+      }
+    }
+
+    function prepararEdicaoDisp(nomeOriginal) {
+      const disp = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === nomeOriginal.trim().toUpperCase());
+      if (!disp) return;
+      document.getElementById('titulo-form-disp').innerText = `Editando TAG: ${disp.dispositivo}`;
+      document.getElementById('edit-disp-original').value = disp.dispositivo;
+      document.getElementById('novo-disp-nome').value = disp.dispositivo;
+      document.getElementById('novo-disp-modelo').value = disp.modelo;
+      document.getElementById('novo-disp-local').value = disp.local;
+
+      const d = disp.descricoes || ["", "", "", "", ""];
+      for (let i = 0; i < 5; i++) {
+        document.getElementById(`novo-disp-desc${i + 1}`).value = d[i] || '';
+      }
+      renderizarCamposConexaoForm(disp.conexoes || {});
+      document.getElementById('btn-salvar-disp').innerText = 'Salvar Alterações';
+      document.getElementById('btn-cancelar-disp').style.display = 'block';
+      document.getElementById('box-form-disp').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelarEdicaoDisp() {
+      document.getElementById('titulo-form-disp').innerText = 'Cadastrar Nova TAG';
+      document.getElementById('edit-disp-original').value = '';
+      document.getElementById('novo-disp-nome').value = '';
+      document.getElementById('novo-disp-modelo').value = '';
+      document.getElementById('novo-disp-local').value = '';
+      for (let i = 1; i <= 5; i++) {
+        document.getElementById(`novo-disp-desc${i}`).value = '';
+      }
+      document.getElementById('busca-edit-disp').value = '';
+      document.getElementById('container-campos-conexoes').innerHTML = '';
+      document.getElementById('btn-salvar-disp').innerText = 'Salvar TAG';
+      document.getElementById('btn-cancelar-disp').style.display = 'none';
+    }
+
+    async function salvarDispositivo() {
+      const nomeOriginal = document.getElementById('edit-disp-original').value;
+      const dispositivo = document.getElementById('novo-disp-nome').value.trim().toUpperCase();
+      const modelo = document.getElementById('novo-disp-modelo').value;
+      const local = document.getElementById('novo-disp-local').value.trim().toUpperCase();
+      const descricoes = [1, 2, 3, 4, 5].map(i => document.getElementById(`novo-disp-desc${i}`).value.trim());
+
+      if (!dispositivo || !modelo) return alert("Preencha a TAG e escolha o modelo.");
+
+      const tagJaExiste = db.dispositivos.some(d =>
+        d.dispositivo.trim().toUpperCase() === dispositivo &&
+        d.dispositivo.trim().toUpperCase() !== nomeOriginal.trim().toUpperCase()
+      );
+      if (tagJaExiste) return alert(`🚫 A TAG "${dispositivo}" já está cadastrada na base!`);
+
+      const modAtual = db.modelos.find(m => m.modelo.trim().toUpperCase() === modelo.trim().toUpperCase());
+      const descricoesModAtual = modAtual ? modAtual.descricoes : [];
+
+      const inputsCon = Array.from(document.querySelectorAll('.input-conexao-form'));
+      const dispAntigo = nomeOriginal ? db.dispositivos.find(d => d.dispositivo === nomeOriginal) : null;
+      const conexoesFinais = dispAntigo && dispAntigo.conexoes ? { ...dispAntigo.conexoes } : {};
+      const acoesDePortaParaEnviar = [];
+      let houveCancelamentoOuBloqueio = false;
+
+      for (const inp of inputsCon) {
+        const labelPorta = inp.dataset.label.trim();
+        const chavePorta = labelPorta.toUpperCase();
+        const valorAntigo = (dispAntigo && dispAntigo.conexoes && dispAntigo.conexoes[chavePorta])
+          ? dispAntigo.conexoes[chavePorta].trim().toUpperCase()
+          : '';
+        const valorNovo = inp.value.trim().toUpperCase();
+
+        if (valorAntigo === valorNovo) continue;
+
+        if (!valorNovo) {
+          delete conexoesFinais[chavePorta];
+          if (dispAntigo) {
+            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: labelPorta, novoValor: '' });
+            if (valorAntigo) desvincularDestinoBidirecional(valorAntigo, dispositivo);
+          }
+          continue;
+        }
+
+        const itemDescOrigem = descricoesModAtual.find(d => parsePortaModelo(d).nome.toUpperCase() === chavePorta);
+        const tipoCaboOrigem = itemDescOrigem ? parsePortaModelo(itemDescOrigem).tipoCabo : '';
+        const resultadoVinculo = await vincularDestinoBidirecional(valorNovo, dispositivo, labelPorta, tipoCaboOrigem);
+
+        if (resultadoVinculo.sucesso) {
+          conexoesFinais[chavePorta] = valorNovo;
+          if (dispAntigo) {
+            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: labelPorta, novoValor: valorNovo });
+            if (valorAntigo) desvincularDestinoBidirecional(valorAntigo, dispositivo);
+          }
+          if (resultadoVinculo.acaoDestino) acoesDePortaParaEnviar.push(resultadoVinculo.acaoDestino);
+        } else {
+          inp.value = valorAntigo;
+          houveCancelamentoOuBloqueio = true;
+        }
+      }
+
+      if (houveCancelamentoOuBloqueio) return;
+
+      if (dispAntigo) {
+        const descMudou = JSON.stringify(dispAntigo.descricoes || []) !== JSON.stringify(descricoes);
+        if (dispAntigo.dispositivo !== dispositivo || dispAntigo.modelo !== modelo || dispAntigo.local !== local || descMudou) {
+          enfileirarAcao({ acao: 'editar_cabecalho_disp', dispositivoOriginal: nomeOriginal, dispositivo, modelo, local, descricoes });
+        }
+        acoesDePortaParaEnviar.forEach(acao => enfileirarAcao(acao));
+        dispAntigo.dispositivo = dispositivo;
+        dispAntigo.modelo = modelo;
+        dispAntigo.local = local;
+        dispAntigo.descricoes = descricoes;
+        dispAntigo.conexoes = conexoesFinais;
+      } else {
+        db.dispositivos.push({ dispositivo, modelo, local, descricoes, conexoes: conexoesFinais });
+        enfileirarAcao({ acao: 'novo_dispositivo', dispositivo, modelo, local, descricoes, conexoes: conexoesFinais });
+        acoesDePortaParaEnviar.forEach(acao => enfileirarAcao(acao));
+      }
+
+      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+      window.location.href = `index.html?tag=${encodeURIComponent(dispositivo)}`;
+    }
+
+    function vincularDestinoBidirecional(nomeDestino, nomeOrigem, portaOrigem = '', tipoCaboOrigem = '') {
+      return new Promise((resolve) => {
+        const dispDest = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === nomeDestino);
+        if (!dispDest) return resolve({ sucesso: true, acaoDestino: null });
+
+        const modDest = db.modelos.find(m => m.modelo.trim().toUpperCase() === dispDest.modelo.trim().toUpperCase());
+        if (!modDest || Number(modDest.qtd) === 0) return resolve({ sucesso: true, acaoDestino: null });
+
+        const qtdPortas = Number(modDest.qtd);
+        if (!dispDest.conexoes) dispDest.conexoes = {};
+
+        if (qtdPortas === 1) {
+          const infoPorta = parsePortaModelo(modDest.descricoes[0] || 'Con 1');
+          const labelPortaDest = infoPorta.nome;
+          const tipoCaboDest = infoPorta.tipoCabo;
+          const chavePortaDest = labelPortaDest.toUpperCase();
+          const valorAtualDest = (dispDest.conexoes[chavePortaDest] || '').trim().toUpperCase();
+
+          if (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest)) {
+            alert(`🚫 CABOS INCOMPATÍVEIS:\n• ${nomeOrigem} (${portaOrigem}): ${obterNomeCabo(tipoCaboOrigem)}\n• ${nomeDestino} (${labelPortaDest}): ${obterNomeCabo(tipoCaboDest)}\n\nO campo foi revertido.`);
+            return resolve({ sucesso: false });
+          }
+
+          if (valorAtualDest === nomeOrigem) return resolve({ sucesso: true, acaoDestino: null });
+          if (valorAtualDest && valorAtualDest !== '') {
+            alert(`🚫 VÍNCULO BLOQUEADO:\nA porta "${labelPortaDest}" de "${nomeDestino}" já está ocupada por "${valorAtualDest}".`);
+            return resolve({ sucesso: false });
+          }
+
+          dispDest.conexoes[chavePortaDest] = nomeOrigem;
+          return resolve({
+            sucesso: true,
+            acaoDestino: { acao: 'editar_porta', dispositivo: dispDest.dispositivo, labelSlot: labelPortaDest, novoValor: nomeOrigem }
+          });
+        }
+
+        const modal = document.getElementById('modal-porta');
+        const lista = document.getElementById('modal-porta-lista');
+        const origemFormatada = portaOrigem ? `${nomeOrigem} (${portaOrigem})` : nomeOrigem;
+        const txtCaboOrigem = tipoCaboOrigem ? ` [${obterNomeCabo(tipoCaboOrigem)}]` : '';
+
+        document.getElementById('modal-porta-titulo').innerText = `Conectar em ${nomeDestino}`;
+        document.getElementById('modal-porta-subtitulo').innerText = `Toque na porta livre compatível para ligar ${origemFormatada}${txtCaboOrigem}:`;
+        lista.innerHTML = '';
+
+        for (let i = 0; i < qtdPortas; i++) {
+          const infoPorta = parsePortaModelo(modDest.descricoes[i] || `Con ${i + 1}`);
+          const nomePorta = infoPorta.nome;
+          const iconeDir = infoPorta.isSuperior ? '⬆️' : '⬇️';
+          const tipoCaboDest = infoPorta.tipoCabo;
+          const chavePorta = nomePorta.toUpperCase();
+          const ocupante = (dispDest.conexoes[chavePorta] || '').trim().toUpperCase();
+          const caboIncompativel = (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest));
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+
+          if (caboIncompativel) {
+            btn.className = 'btn-porta-ocupada';
+            btn.disabled = true;
+            btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong><br><small style="color:#dc3545;">Incompatível (${obterNomeCabo(tipoCaboDest)})</small>`;
+          } else if (!ocupante || ocupante === nomeOrigem) {
+            btn.className = 'btn-porta-livre';
+            btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong>` + (tipoCaboDest ? `<br><small style="font-weight:normal; opacity:0.9;">${obterNomeCabo(tipoCaboDest)}</small>` : '');
+            btn.onclick = () => {
+              modal.style.display = 'none';
+              if (ocupante === nomeOrigem) resolve({ sucesso: true, acaoDestino: null });
+              else {
+                dispDest.conexoes[chavePorta] = nomeOrigem;
+                resolve({
+                  sucesso: true,
+                  acaoDestino: { acao: 'editar_porta', dispositivo: dispDest.dispositivo, labelSlot: nomePorta, novoValor: nomeOrigem }
+                });
+              }
+            };
+          } else {
+            btn.className = 'btn-porta-ocupada';
+            btn.disabled = true;
+            btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong><br><small>Ocupada: ${ocupante}</small>`;
+          }
+          lista.appendChild(btn);
+        }
+
+        document.getElementById('btn-cancelar-modal-porta').onclick = () => {
+          modal.style.display = 'none';
+          resolve({ sucesso: false });
+        };
+        modal.style.display = 'flex';
+      });
+    }
+
+    function desvincularDestinoBidirecional(nomeDestinoAntigo, nomeOrigem) {
+      const dispDest = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === nomeDestinoAntigo);
+      if (!dispDest || !dispDest.conexoes) return;
+      const chaveEncontrada = Object.keys(dispDest.conexoes).find(
+        chave => (dispDest.conexoes[chave] || '').trim().toUpperCase() === nomeOrigem
+      );
+      if (!chaveEncontrada) return;
+
+      if (confirm(`Deseja também liberar a porta "${chaveEncontrada}" da TAG "${nomeDestinoAntigo}"?`)) {
+        delete dispDest.conexoes[chaveEncontrada];
+        enfileirarAcao({ acao: 'editar_porta', dispositivo: dispDest.dispositivo, labelSlot: chaveEncontrada, novoValor: '' });
+      }
+    }
+
+    function atualizarListas() {
+      db.modelos.sort((a, b) => a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true }));
+      db.dispositivos.sort((a, b) => a.dispositivo.localeCompare(b.dispositivo, 'pt-BR', { numeric: true }));
+
+      const selectMod = document.getElementById('novo-disp-modelo');
+      const valorAtualSelect = selectMod.value;
+      selectMod.innerHTML = '<option value="">Selecione o Modelo...</option>';
+      db.modelos.forEach(m => {
+        selectMod.innerHTML += `<option value="${m.modelo}">${m.modelo} (${m.qtd} con.)</option>`;
+      });
+      selectMod.value = valorAtualSelect;
+
+      const datalistDisp = document.getElementById('sugestoes-dispositivos');
+      datalistDisp.innerHTML = '';
+      db.dispositivos.forEach(d => {
+        const textosDesc = (d.descricoes || []).filter(txt => txt && txt.trim() !== '').join(' | ');
+        const resumoBusca = textosDesc ? `${d.modelo} - ${d.local} (${textosDesc})` : `${d.modelo} - ${d.local}`;
+        datalistDisp.innerHTML += `<option value="${d.dispositivo}">${resumoBusca}</option>`;
+      });
+    }
+
+    window.addEventListener('online', processarFila);
+    window.addEventListener('offline', atualizarStatusUI);
+
+    const paramsUrl = new URLSearchParams(window.location.search);
+    const tagParaEditar = paramsUrl.get('tag');
+    const isNovoCadastro = paramsUrl.get('novo') === '1';
+
+    if (tagParaEditar || isNovoCadastro) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    sincronizarBase();
+    if (navigator.onLine && filaPendente.length > 0) processarFila();
+
+    if (tagParaEditar) {
+      if (isNovoCadastro) {
+        document.getElementById('novo-disp-nome').value = tagParaEditar.toUpperCase();
+      } else {
+        document.getElementById('busca-edit-disp').value = tagParaEditar;
+        prepararEdicaoDisp(tagParaEditar);
+      }
+    }
+  </script>
+</body>
+</html>
