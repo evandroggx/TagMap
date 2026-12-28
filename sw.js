@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gestao-conexoes-v2.41';
+const CACHE_NAME = 'gestao-conexoes-v2.42';
 const ASSETS = [
   './',
   './config.js',
