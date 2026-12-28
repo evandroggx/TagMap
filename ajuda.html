@@ -3,202 +3,122 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ajuda e Instalação - Projeto Conexões</title>
+  <title>Ajuda e Manual - TagMap</title>
   <script src="config.js"></script>
+  <script src="menu.js"></script>
   <style>
     body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; line-height: 1.45; }
-    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 14px; gap: 8px; }
-    .btn-menu-trigger {
-      background: rgba(0, 0, 0, 0.22);
-      color: inherit;
-      border: 1px solid rgba(255, 255, 255, 0.45);
-      padding: 6px 10px;
-      border-radius: 5px;
-      font-weight: bold;
-      font-size: 13px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .user-badge { background: rgba(255,255,255,0.25); padding: 6px 8px; border-radius: 5px; cursor: pointer; font-size: 12px; white-space: nowrap; }
-
-    /* MENU LATERAL (DRAWER) */
-    .drawer-overlay {
-      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0, 0, 0, 0.55); z-index: 9000;
-      display: none;
-    }
-    .drawer-sidebar {
-      position: fixed; top: 0; left: 0; width: 270px; height: 100%;
-      background: #fff; z-index: 9001;
-      box-shadow: 3px 0 15px rgba(0, 0, 0, 0.25);
-      display: flex; flex-direction: column;
-      transform: translateX(-100%);
-      transition: transform 0.22s ease-out;
-    }
-    .drawer-sidebar.aberto { transform: translateX(0); }
-    .drawer-header {
-      background: #0066cc; color: #fff; padding: 16px;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .drawer-header strong { font-size: 16px; display: block; }
-    .drawer-header small { font-size: 12px; opacity: 0.9; display: block; margin-top: 2px; }
-    .btn-fechar-drawer {
-      background: rgba(255,255,255,0.2); border: none; color: #fff;
-      font-size: 18px; font-weight: bold; width: 32px; height: 32px;
-      border-radius: 6px; cursor: pointer;
-    }
-    .drawer-nav {
-      flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
-    }
-    .drawer-item {
-      display: flex; align-items: center; gap: 12px;
-      width: 100%; padding: 13px 14px; border: 1px solid #e0e0e0;
-      border-radius: 8px; background: #f8f9fa; color: #222;
-      font-size: 15px; font-weight: bold; text-align: left;
-      cursor: pointer; text-decoration: none; box-sizing: border-box;
-    }
-    .drawer-item:hover, .drawer-item:active { background: #e9ecef; }
-    .drawer-item.active { background: #0066cc; color: #fff; border-color: #0066cc; }
-
-    /* SUBMENU RETRÁTIL DE EDIÇÃO */
-    .drawer-submenu {
-      display: none;
-      flex-direction: column;
-      gap: 6px;
-      padding-left: 16px;
-      margin-top: -2px;
-    }
-    .drawer-subitem {
-      display: flex; align-items: center; gap: 10px;
-      width: 100%; padding: 10px 12px;
-      border: 1px solid #d0d7de; border-left: 3px solid #0066cc;
-      border-radius: 6px; background: #fff; color: #222;
-      font-size: 14px; font-weight: bold; text-decoration: none;
-      box-sizing: border-box;
-    }
-    .drawer-subitem:hover, .drawer-subitem:active { background: #e9ecef; color: #0066cc; }
-
-    .drawer-footer { padding: 12px; border-top: 1px solid #eee; }
-    .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; text-decoration: none; display: inline-block; text-align: center; box-sizing: border-box; }
-    .btn-danger { background: #dc3545; color: #fff; }
-
-    /* CARTÕES DE AJUDA */
     .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
-    .box h2 { margin: 0 0 8px 0; font-size: 17px; color: #0066cc; display: flex; align-items: center; gap: 8px; }
+    .box h2 { margin: 0 0 8px 0; font-size: 16px; color: #0066cc; display: flex; align-items: center; gap: 8px; }
     .box p { margin: 6px 0; font-size: 14px; color: #333; }
     .passo-lista { margin: 8px 0 0 0; padding-left: 20px; font-size: 14px; }
     .passo-lista li { margin-bottom: 8px; }
     .badge-sistema { background: #e7f1ff; border: 1px solid #b6d4fe; color: #084298; padding: 10px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 16px; }
     .alerta-iphone { background: #fff3cd; border: 1px solid #ffecb5; color: #664d03; padding: 8px 10px; border-radius: 6px; font-size: 13px; margin-top: 8px; }
+    .secao-titulo { font-size: 13px; font-weight: bold; text-transform: uppercase; color: #555; margin: 20px 0 10px 0; padding-bottom: 4px; border-bottom: 2px solid #ddd; }
   </style>
 </head>
 <body>
 
-  <!-- BARRA SUPERIOR FIXA -->
-  <div id="barra-status" class="status-bar" style="background:#198754; color:#fff;">
-    <button type="button" id="btn-abrir-drawer" class="btn-menu-trigger" onclick="abrirMenuLateral()">☰ Menu</button>
-    <span id="texto-rede" style="flex:1; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Ajuda • Projeto Conexões</span>
-    <span id="badge-usuario" class="user-badge" onclick="voltarInicio()">🏠 Início</span>
-  </div>
-
-  <!-- FUNDO ESCURO E GAVETA LATERAL -->
-  <div id="drawer-overlay" class="drawer-overlay" onclick="fecharMenuLateral()"></div>
-  <aside id="drawer-sidebar" class="drawer-sidebar">
-    <div class="drawer-header">
-      <div>
-        <strong>Projeto Conexões</strong>
-        <small id="drawer-nome-base">Guia do Usuário</small>
-      </div>
-      <button type="button" class="btn-fechar-drawer" onclick="fecharMenuLateral()">✕</button>
-    </div>
-
-    <nav class="drawer-nav">
-      <a href="index.html" class="drawer-item">
-        <span>🔍</span> <span>Consultar TAGs</span>
-      </a>
-
-      <a href="topologia.html" class="drawer-item">
-        <span>🗺️</span> <span>Topologia</span>
-      </a>
-
-      <button type="button" class="drawer-item" id="nav-edicao" onclick="toggleSubmenuEdicao()" style="display:none; justify-content:space-between;">
-        <span style="display:flex; align-items:center; gap:12px;"><span>🛠️</span> <span>Edição</span></span>
-        <span id="seta-submenu-edicao" style="font-size:12px;">▸</span>
-      </button>
-
-      <div id="submenu-edicao" class="drawer-submenu">
-        <a href="tags.html" id="menu-btn-tags" class="drawer-subitem" style="display:none;">
-          <span>🏷️</span> <span>Gerenciar TAGs</span>
-        </a>
-        <a href="modelos.html" id="menu-btn-modelos" class="drawer-subitem" style="display:none;">
-          <span>🧩</span> <span>Gerenciar Modelos</span>
-        </a>
-        <a href="cabos.html" id="menu-btn-cabos" class="drawer-subitem" style="display:none;">
-          <span>🔌</span> <span>Gerenciar Cabos</span>
-        </a>
-        <a href="usuarios.html" id="menu-btn-usuarios" class="drawer-subitem" style="display:none;">
-          <span>👥</span> <span>Gerenciar Usuários</span>
-        </a>
-        <a href="import-export.html" id="menu-btn-import" class="drawer-subitem" style="display:none;">
-          <span>📊</span> <span>Import / Export Excel</span>
-        </a>
-      </div>
-
-      <a href="index.html?aba=perfil" class="drawer-item">
-        <span>👤</span> <span>Perfil</span>
-      </a>
-
-      <button type="button" class="drawer-item active" onclick="fecharMenuLateral()">
-        <span>❓</span> <span>Ajuda / Instalar App</span>
-      </button>
-    </nav>
-
-    <div class="drawer-footer">
-      <a href="index.html" class="btn btn-danger" style="width:100%;">
-        ⬅️ Voltar para o Sistema
-      </a>
-    </div>
-  </aside>
-
   <div id="banner-dispositivo" class="badge-sistema">
-    📱 Instale este sistema na tela inicial do seu celular para usar em tela cheia e sem internet.
+    📱 Instale o TagMap na tela inicial do seu celular para usar em tela cheia e sem internet.
   </div>
+
+  <div class="secao-titulo">📲 Instalação no Celular</div>
 
   <!-- INSTALAÇÃO ANDROID -->
   <div class="box" id="card-android">
-    <h2>🤖 Como instalar no Android (Chrome)</h2>
+    <h2>🤖 Instalar no Android (Google Chrome)</h2>
     <ol class="passo-lista">
-      <li>Abra o link do sistema no navegador <strong>Google Chrome</strong>.</li>
-      <li>Toque no ícone de <strong>três pontinhos (⋮)</strong> no canto superior direito da tela.</li>
+      <li>Abra o link do <strong>TagMap</strong> no navegador <strong>Google Chrome</strong>.</li>
+      <li>Toque nos <strong>três pontinhos (⋮)</strong> no canto superior direito.</li>
       <li>Toque em <strong>"Adicionar à tela inicial"</strong> ou <strong>"Instalar aplicativo"</strong>.</li>
-      <li>Confirme tocando em <strong>"Instalar"</strong> ou <strong>"Adicionar"</strong>.</li>
-      <li>Pronto! O ícone do <strong>Projeto Conexões</strong> aparecerá junto aos seus aplicativos.</li>
+      <li>Confirme tocando em <strong>"Instalar"</strong>. O ícone aparecerá junto aos seus aplicativos.</li>
     </ol>
   </div>
 
   <!-- INSTALAÇÃO IPHONE -->
   <div class="box" id="card-iphone">
-    <h2>🍎 Como instalar no iPhone / iPad (Safari)</h2>
+    <h2>🍎 Instalar no iPhone / iPad (Safari)</h2>
     <div class="alerta-iphone">
-      ⚠️ <strong>Importante:</strong> No iPhone, a instalação funciona apenas pelo navegador <strong>Safari</strong>.
+      ⚠️ <strong>Atenção:</strong> No iPhone, a instalação funciona apenas pelo navegador <strong>Safari</strong>.
     </div>
     <ol class="passo-lista">
-      <li>Abra o link do sistema no navegador <strong>Safari</strong>.</li>
-      <li>Toque no botão <strong>Compartilhar</strong> na barra inferior (ícone de um <strong>quadrado com uma seta apontando para cima ⬆️</strong>).</li>
-      <li>Role a lista de opções para baixo e toque em <strong>"Adicionar à Tela de Início"</strong> (ícone com sinal de <strong>+</strong>).</li>
+      <li>Abra o link do <strong>TagMap</strong> no navegador <strong>Safari</strong>.</li>
+      <li>Toque no ícone <strong>Compartilhar</strong> na barra inferior (<strong>quadrado com seta para cima ⬆️</strong>).</li>
+      <li>Role para baixo e toque em <strong>"Adicionar à Tela de Início"</strong>.</li>
       <li>Toque em <strong>"Adicionar"</strong> no canto superior direito.</li>
-      <li>Pronto! O aplicativo já pode ser aberto direto pela tela inicial em tela cheia.</li>
     </ol>
   </div>
 
-  <!-- COMO USAR EM CAMPO -->
+  <div class="secao-titulo">🧭 Guia de Funções do TagMap</div>
+
+  <!-- CONSULTAR TAGS -->
+  <div class="box">
+    <h2>🔍 Consultar TAGs</h2>
+    <ul class="passo-lista">
+      <li><strong>Busca Rápida:</strong> Digite a TAG, o Local, o Modelo ou qualquer texto das descrições para filtrar instantaneamente.</li>
+      <li><strong>Navegação entre Portas:</strong> Toque no botão azul de qualquer equipamento conectado para abrir a ficha dele na hora.</li>
+      <li><strong>Atalhos:</strong> Use o botão <strong>Topologia</strong> para ver o mapa daquela TAG ou <strong>Editar</strong> (se tiver permissão) para alterar suas conexões.</li>
+    </ul>
+  </div>
+
+  <!-- TOPOLOGIA -->
+  <div class="box">
+    <h2>🗺️ Topologia Interativa</h2>
+    <ul class="passo-lista">
+      <li><strong>1 Toque na Caixa:</strong> Abre um cartão no rodapé mostrando Modelo, Local e as Descrições preenchidas da TAG.</li>
+      <li><strong>2 Toques na Caixa:</strong> Foca o diagrama exclusivamente naquela TAG e seus vizinhos.</li>
+      <li><strong>Botão ⚙️ Filtros (canto superior direito):</strong> Permite alternar entre <em>Árvore Vertical</em>, <em>Horizontal</em> ou <em>Teia</em>, filtrar por Local, escolher quantos níveis acima/abaixo exibir e ocultar/mostrar tipos de cabo.</li>
+    </ul>
+  </div>
+
+  <!-- GERENCIAR TAGS -->
+  <div class="box">
+    <h2>🏷️ Gerenciar TAGs (Edição)</h2>
+    <ul class="passo-lista">
+      <li><strong>Cadastrar ou Editar:</strong> Escolha uma TAG existente na busca superior para editar ou preencha os campos abaixo para criar uma nova.</li>
+      <li><strong>Vínculo Automático (Bidirecional):</strong> Ao digitar o destino em uma porta, o sistema verifica se os tipos de cabo são compatíveis e já conecta automaticamente a porta correspondente no equipamento de destino.</li>
+      <li><strong>Troca de Modelo Segura:</strong> Se você mudar o modelo de uma TAG já conectada, as portas com o mesmo nome são mantidas e as portas antigas que deixaram de existir são liberadas automaticamente.</li>
+    </ul>
+  </div>
+
+  <!-- GERENCIAR MODELOS -->
+  <div class="box">
+    <h2>🧩 Gerenciar Modelos (Edição)</h2>
+    <ul class="passo-lista">
+      <li><strong>Identificação Visual:</strong> Define o nome do equipamento e a cor RGB da caixa (com texto branco ou preto) exibida no mapa da Topologia.</li>
+      <li><strong>Portas Superiores (⬆️ Entrada / Trunk):</strong> Defina a quantidade e o nome das portas que recebem sinal ou alimentação de níveis superiores.</li>
+      <li><strong>Portas Inferiores (⬇️ Saída / Campo):</strong> Defina as portas de saída para dispositivos de campo e associe o <strong>Tipo de Cabo</strong> de cada porta para evitar ligações incompatíveis.</li>
+    </ul>
+  </div>
+
+  <!-- GERENCIAR CABOS -->
+  <div class="box">
+    <h2>🔌 Gerenciar Cabos / Protocolos (Edição)</h2>
+    <ul class="passo-lista">
+      <li><strong>Padronização de Rede:</strong> Cadastre os tipos de cabo ou protocolos da planta (ex.: <em>Fibra Óptica, Profibus DP, Rede Ethernet, 24VCC</em>).</li>
+      <li><strong>Cor das Linhas:</strong> Cada tipo de cabo recebe uma cor RGB que pinta as linhas de ligação e monta a legenda automática na tela de Topologia.</li>
+    </ul>
+  </div>
+
+  <!-- USUÁRIOS E EXCEL -->
+  <div class="box">
+    <h2>👥 Usuários & 📊 Import / Export Excel</h2>
+    <ul class="passo-lista">
+      <li><strong>Gerenciar Usuários:</strong> Permite criar contas individuais, redefinir senhas, excluir acessos e marcar exatamente quais telas cada técnico pode editar.</li>
+      <li><strong>Import / Export Excel (.xlsx):</strong> Baixe planilhas modelo já configuradas com as colunas de portas de cada equipamento para cadastrar dezenas de TAGs de uma só vez ou exportar os dados atuais para backup.</li>
+    </ul>
+  </div>
+
+  <!-- USO OFFLINE E PERFIL -->
   <div class="box" style="margin-bottom:0;">
-    <h2>📶 Uso Offline e Dicas Rápidas</h2>
-    <ol class="passo-lista">
-      <li><strong>Primeiro Acesso:</strong> Conecte-se à internet, cole a URL da unidade fornecida pelo administrador e faça login.</li>
-      <li><strong>Trabalho sem Internet (Offline):</strong> Após sincronizar uma vez (barra verde), você pode consultar TAGs, abrir a Topologia e até editar conexões sem sinal. Assim que a internet voltar, tudo é enviado automaticamente para a planilha.</li>
-      <li><strong>Topologia:</strong> Toque <strong>1 vez</strong> em qualquer equipamento para ver Modelo, Local e Descrições. Toque <strong>2 vezes</strong> para focar a árvore naquela TAG.</li>
-    </ol>
+    <h2>📶 Uso Offline e Perfil</h2>
+    <ul class="passo-lista">
+      <li><strong>Barra Superior:</strong> <strong>Verde</strong> = Online e sincronizado; <strong>Amarela</strong> = Enviando alterações para a planilha; <strong>Vermelha</strong> = Modo Offline ativo.</li>
+      <li><strong>Trabalho sem Sinal:</strong> Você pode consultar TAGs, navegar na topologia e salvar edições mesmo sem internet. Tudo fica na fila do aparelho e sobe automaticamente quando o sinal voltar.</li>
+      <li><strong>Modo Escuro e Senha:</strong> No menu lateral você pode alternar entre <strong>Modo Claro / Modo Escuro</strong>, e na aba <strong>Perfil</strong> pode alterar sua própria senha ou trocar de unidade.</li>
+    </ul>
   </div>
 
   <script>
@@ -209,76 +129,70 @@
       window.location.href = 'index.html';
     }
 
-    function abrirMenuLateral() {
-      document.getElementById('drawer-overlay').style.display = 'block';
-      document.getElementById('drawer-sidebar').classList.add('aberto');
-    }
-
-    function fecharMenuLateral() {
-      document.getElementById('drawer-overlay').style.display = 'none';
-      document.getElementById('drawer-sidebar').classList.remove('aberto');
-    }
-
-    function toggleSubmenuEdicao() {
-      const sub = document.getElementById('submenu-edicao');
-      const seta = document.getElementById('seta-submenu-edicao');
-      const estaFechado = sub.style.display === 'none' || sub.style.display === '';
-      sub.style.display = estaFechado ? 'flex' : 'none';
-      seta.innerText = estaFechado ? '▾' : '▸';
-    }
-
-    function voltarInicio() {
-      window.location.href = 'index.html';
-    }
-
-    function iniciarAjuda() {
+    function atualizarStatusUI() {
       const barra = document.getElementById('barra-status');
       const txtRede = document.getElementById('texto-rede');
       const badgeUser = document.getElementById('badge-usuario');
-      const btnDrawer = document.getElementById('btn-abrir-drawer');
+      if (!barra) return;
 
-      if (BASE_ATIVA) {
-        document.getElementById('drawer-nome-base').innerText = BASE_ATIVA.nome;
-        if (!navigator.onLine) {
-          barra.style.background = '#dc3545';
-          barra.style.color = '#fff';
-          txtRede.innerText = `Offline (${filaPendente.length} pend.)`;
-        } else {
-          barra.style.background = '#198754';
-          barra.style.color = '#fff';
-          txtRede.innerText = `Online • ${BASE_ATIVA.nome}`;
-        }
+      if (!navigator.onLine) {
+        barra.style.background = '#dc3545';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Offline (${filaPendente.length} pend.)`;
+      } else if (filaPendente.length > 0) {
+        barra.style.background = '#ffc107';
+        barra.style.color = '#000';
+        txtRede.innerText = `Sincronizando (${filaPendente.length})...`;
+      } else {
+        barra.style.background = '#198754';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Online • ${BASE_ATIVA.nome}`;
       }
 
       if (usuarioLogado) {
-        badgeUser.innerText = `👤 ${usuarioLogado.nome}`;
-        btnDrawer.style.display = 'inline-block';
+        if (badgeUser) badgeUser.innerText = `👤 ${usuarioLogado.nome}`;
+        const drawerBase = document.getElementById('drawer-nome-base');
+        if (drawerBase) drawerBase.innerText = BASE_ATIVA.nome;
 
         const temEdicao = !!(usuarioLogado.editaTags || usuarioLogado.editaModelos || usuarioLogado.editaCabos || usuarioLogado.adminUsuarios || usuarioLogado.importExport);
-        document.getElementById('nav-edicao').style.display = temEdicao ? 'flex' : 'none';
-        document.getElementById('menu-btn-tags').style.display = usuarioLogado.editaTags ? 'flex' : 'none';
-        document.getElementById('menu-btn-modelos').style.display = usuarioLogado.editaModelos ? 'flex' : 'none';
-        document.getElementById('menu-btn-cabos').style.display = usuarioLogado.editaCabos ? 'flex' : 'none';
-        document.getElementById('menu-btn-usuarios').style.display = usuarioLogado.adminUsuarios ? 'flex' : 'none';
-        document.getElementById('menu-btn-import').style.display = usuarioLogado.importExport ? 'flex' : 'none';
-      } else {
-        btnDrawer.style.display = 'none';
-        badgeUser.innerText = '⬅️ Voltar ao Login';
+        const navEd = document.getElementById('nav-edicao');
+        if (navEd) navEd.style.display = temEdicao ? 'flex' : 'none';
+        const bTags = document.getElementById('menu-btn-tags');
+        const bMod = document.getElementById('menu-btn-modelos');
+        const bCab = document.getElementById('menu-btn-cabos');
+        const bUsr = document.getElementById('menu-btn-usuarios');
+        const bImp = document.getElementById('menu-btn-import');
+        if (bTags) bTags.style.display = usuarioLogado.editaTags ? 'flex' : 'none';
+        if (bMod) bMod.style.display = usuarioLogado.editaModelos ? 'flex' : 'none';
+        if (bCab) bCab.style.display = usuarioLogado.editaCabos ? 'flex' : 'none';
+        if (bUsr) bUsr.style.display = usuarioLogado.adminUsuarios ? 'flex' : 'none';
+        if (bImp) bImp.style.display = usuarioLogado.importExport ? 'flex' : 'none';
       }
+    }
 
-      // Destaca automaticamente o cartão do sistema operacional detectado
+    function sairDaConta() {
+      if (confirm(`Deseja sair da conta de ${usuarioLogado.nome}?`)) {
+        localStorage.removeItem(CHAVE_USUARIO);
+        window.location.href = 'index.html';
+      }
+    }
+
+    function detectarAparelhoAjuda() {
       const ua = navigator.userAgent || '';
       const banner = document.getElementById('banner-dispositivo');
       if (/iPhone|iPad|iPod/i.test(ua)) {
-        banner.innerText = '🍎 iPhone / iPad detectado: siga os passos do quadro amarelo abaixo usando o Safari.';
+        banner.innerText = '🍎 iPhone / iPad detectado: siga os passos do quadro abaixo usando o navegador Safari.';
         document.getElementById('card-iphone').style.border = '2px solid #0066cc';
       } else if (/Android/i.test(ua)) {
-        banner.innerText = '🤖 Android detectado: siga os passos do quadro abaixo usando o Google Chrome.';
+        banner.innerText = '🤖 Android detectado: siga os passos do quadro abaixo usando o navegador Google Chrome.';
         document.getElementById('card-android').style.border = '2px solid #0066cc';
       }
     }
 
-    iniciarAjuda();
+    window.addEventListener('online', atualizarStatusUI);
+    window.addEventListener('offline', atualizarStatusUI);
+
+    detectarAparelhoAjuda();
   </script>
 </body>
 </html>

@@ -1,7 +1,8 @@
-const CACHE_NAME = 'gestao-conexoes-v2.42';
+const CACHE_NAME = 'tagmap-v2.01';
 const ASSETS = [
   './',
   './config.js',
+  './menu.js',
   './index.html',
   './topologia.html',
   './tags.html',

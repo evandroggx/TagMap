@@ -3,85 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gerenciar Usuários - Projeto Conexões</title>
+  <title>Gerenciar Usuários - TagMap</title>
   <script src="config.js"></script>
+  <script src="menu.js"></script>
   <style>
     body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
-    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 14px; gap: 8px; }
-    .btn-menu-trigger {
-      background: rgba(0, 0, 0, 0.22);
-      color: inherit;
-      border: 1px solid rgba(255, 255, 255, 0.45);
-      padding: 6px 10px;
-      border-radius: 5px;
-      font-weight: bold;
-      font-size: 13px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .user-badge { background: rgba(255,255,255,0.25); padding: 6px 8px; border-radius: 5px; cursor: pointer; font-size: 12px; white-space: nowrap; }
-
-    /* MENU LATERAL (DRAWER) */
-    .drawer-overlay {
-      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0, 0, 0, 0.55); z-index: 9000;
-      display: none;
-    }
-    .drawer-sidebar {
-      position: fixed; top: 0; left: 0; width: 270px; height: 100%;
-      background: #fff; z-index: 9001;
-      box-shadow: 3px 0 15px rgba(0, 0, 0, 0.25);
-      display: flex; flex-direction: column;
-      transform: translateX(-100%);
-      transition: transform 0.22s ease-out;
-    }
-    .drawer-sidebar.aberto { transform: translateX(0); }
-    .drawer-header {
-      background: #0066cc; color: #fff; padding: 16px;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .drawer-header strong { font-size: 16px; display: block; }
-    .drawer-header small { font-size: 12px; opacity: 0.9; display: block; margin-top: 2px; }
-    .btn-fechar-drawer {
-      background: rgba(255,255,255,0.2); border: none; color: #fff;
-      font-size: 18px; font-weight: bold; width: 32px; height: 32px;
-      border-radius: 6px; cursor: pointer;
-    }
-    .drawer-nav {
-      flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
-    }
-    .drawer-item {
-      display: flex; align-items: center; gap: 12px;
-      width: 100%; padding: 13px 14px; border: 1px solid #e0e0e0;
-      border-radius: 8px; background: #f8f9fa; color: #222;
-      font-size: 15px; font-weight: bold; text-align: left;
-      cursor: pointer; text-decoration: none; box-sizing: border-box;
-    }
-    .drawer-item:hover, .drawer-item:active { background: #e9ecef; }
-
-    /* SUBMENU RETRÁTIL DE EDIÇÃO */
-    .drawer-submenu {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding-left: 16px;
-      margin-top: -2px;
-    }
-    .drawer-subitem {
-      display: flex; align-items: center; gap: 10px;
-      width: 100%; padding: 10px 12px;
-      border: 1px solid #d0d7de; border-left: 3px solid #0066cc;
-      border-radius: 6px; background: #fff; color: #222;
-      font-size: 14px; font-weight: bold; text-decoration: none;
-      box-sizing: border-box;
-    }
-    .drawer-subitem:hover, .drawer-subitem:active { background: #e9ecef; color: #0066cc; }
-    .drawer-subitem.active { background: #0066cc; color: #fff; border-color: #0066cc; }
-
-    .drawer-footer {
-      padding: 12px; border-top: 1px solid #eee;
-    }
-
     .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
     label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -95,73 +21,6 @@
   </style>
 </head>
 <body>
-
-  <!-- BARRA SUPERIOR FIXA -->
-  <div id="barra-status" class="status-bar" style="background:#e9ecef;">
-    <button type="button" class="btn-menu-trigger" onclick="abrirMenuLateral()">☰ Menu</button>
-    <span id="texto-rede" style="flex:1; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Carregando...</span>
-    <span id="badge-usuario" class="user-badge" onclick="sairDaConta()">🔒 ...</span>
-  </div>
-
-  <!-- FUNDO ESCURO E GAVETA LATERAL -->
-  <div id="drawer-overlay" class="drawer-overlay" onclick="fecharMenuLateral()"></div>
-  <aside id="drawer-sidebar" class="drawer-sidebar">
-    <div class="drawer-header">
-      <div>
-        <strong>Projeto Conexões</strong>
-        <small id="drawer-nome-base">Unidade</small>
-      </div>
-      <button type="button" class="btn-fechar-drawer" onclick="fecharMenuLateral()">✕</button>
-    </div>
-
-    <nav class="drawer-nav">
-      <a href="index.html" class="drawer-item">
-        <span>🔍</span> <span>Consultar TAGs</span>
-      </a>
-
-      <a href="topologia.html" class="drawer-item">
-        <span>🗺️</span> <span>Topologia</span>
-      </a>
-
-      <!-- BOTÃO EDIÇÃO COM SUBMENU EXPANDIDO -->
-      <button type="button" class="drawer-item" id="nav-edicao" onclick="toggleSubmenuEdicao()" style="justify-content:space-between;">
-        <span style="display:flex; align-items:center; gap:12px;"><span>🛠️</span> <span>Edição</span></span>
-        <span id="seta-submenu-edicao" style="font-size:12px;">▾</span>
-      </button>
-
-      <div id="submenu-edicao" class="drawer-submenu">
-        <a href="tags.html" id="menu-btn-tags" class="drawer-subitem" style="display:none;">
-          <span>🏷️</span> <span>Gerenciar TAGs</span>
-        </a>
-        <a href="modelos.html" id="menu-btn-modelos" class="drawer-subitem" style="display:none;">
-          <span>🧩</span> <span>Gerenciar Modelos</span>
-        </a>
-        <a href="cabos.html" id="menu-btn-cabos" class="drawer-subitem" style="display:none;">
-          <span>🔌</span> <span>Gerenciar Cabos</span>
-        </a>
-        <button type="button" id="menu-btn-usuarios" class="drawer-subitem active" onclick="fecharMenuLateral()">
-          <span>👥</span> <span>Gerenciar Usuários</span>
-        </button>
-        <a href="import-export.html" id="menu-btn-import" class="drawer-subitem" style="display:none;">
-          <span>📊</span> <span>Import / Export Excel</span>
-        </a>
-      </div>
-
-      <a href="index.html?aba=perfil" class="drawer-item">
-        <span>👤</span> <span>Perfil</span>
-      </a>
-
-      <a href="ajuda.html" class="drawer-item">
-        <span>❓</span> <span>Ajuda / Instalar App</span>
-      </a>
-    </nav>
-
-    <div class="drawer-footer">
-      <button type="button" class="btn btn-danger" style="width:100%;" onclick="fecharMenuLateral(); sairDaConta();">
-        🚪 Sair / Trocar de Base
-      </button>
-    </div>
-  </aside>
 
   <div class="box">
     <label>👥 Selecionar Usuário para Editar:</label>
@@ -179,7 +38,7 @@
     <div class="row"><input type="text" id="novo-user-login" placeholder="Login de Acesso (ex: jsilva)" /></div>
     <div class="row"><input type="password" id="novo-user-senha" placeholder="Senha (em branco mantém a atual na edição)" /></div>
 
-    <div style="background:#fff; border:1px solid #ccc; border-radius:6px; padding:10px; margin-bottom:10px;">
+    <div class="rgb-box" style="margin-bottom:10px;">
       <label style="margin-bottom:8px;">Permissões de Acesso:</label>
       <label class="checkbox-row">
         <input type="checkbox" id="perm-edita-tags" />
@@ -219,25 +78,6 @@
       window.location.href = 'index.html';
     }
 
-    function abrirMenuLateral() {
-      document.getElementById('drawer-overlay').style.display = 'block';
-      document.getElementById('drawer-sidebar').classList.add('aberto');
-    }
-
-    function fecharMenuLateral() {
-      document.getElementById('drawer-overlay').style.display = 'none';
-      document.getElementById('drawer-sidebar').classList.remove('aberto');
-    }
-
-    function toggleSubmenuEdicao() {
-      const sub = document.getElementById('submenu-edicao');
-      const seta = document.getElementById('seta-submenu-edicao');
-      const estaFechado = sub.style.display === 'none';
-
-      sub.style.display = estaFechado ? 'flex' : 'none';
-      seta.innerText = estaFechado ? '▾' : '▸';
-    }
-
     async function gerarHashSHA256(texto) {
       const encoder = new TextEncoder();
       const data = encoder.encode(String(texto));
@@ -250,6 +90,7 @@
       const barra = document.getElementById('barra-status');
       const txtRede = document.getElementById('texto-rede');
       const badgeUser = document.getElementById('badge-usuario');
+      if (!barra) return;
 
       if (!navigator.onLine) {
         barra.style.background = '#dc3545';
@@ -266,12 +107,22 @@
       }
 
       if (usuarioLogado) {
-        badgeUser.innerText = `👤 ${usuarioLogado.nome}`;
-        document.getElementById('drawer-nome-base').innerText = BASE_ATIVA.nome;
-        document.getElementById('menu-btn-tags').style.display = usuarioLogado.editaTags ? 'flex' : 'none';
-        document.getElementById('menu-btn-modelos').style.display = usuarioLogado.editaModelos ? 'flex' : 'none';
-        document.getElementById('menu-btn-cabos').style.display = usuarioLogado.editaCabos ? 'flex' : 'none';
-        document.getElementById('menu-btn-import').style.display = usuarioLogado.importExport ? 'flex' : 'none';
+        if (badgeUser) badgeUser.innerText = `👤 ${usuarioLogado.nome}`;
+        const drawerBase = document.getElementById('drawer-nome-base');
+        if (drawerBase) drawerBase.innerText = BASE_ATIVA.nome;
+
+        const navEd = document.getElementById('nav-edicao');
+        if (navEd) navEd.style.display = 'flex';
+        const bTags = document.getElementById('menu-btn-tags');
+        const bMod = document.getElementById('menu-btn-modelos');
+        const bCab = document.getElementById('menu-btn-cabos');
+        const bUsr = document.getElementById('menu-btn-usuarios');
+        const bImp = document.getElementById('menu-btn-import');
+        if (bTags) bTags.style.display = usuarioLogado.editaTags ? 'flex' : 'none';
+        if (bMod) bMod.style.display = usuarioLogado.editaModelos ? 'flex' : 'none';
+        if (bCab) bCab.style.display = usuarioLogado.editaCabos ? 'flex' : 'none';
+        if (bUsr) bUsr.style.display = usuarioLogado.adminUsuarios ? 'flex' : 'none';
+        if (bImp) bImp.style.display = usuarioLogado.importExport ? 'flex' : 'none';
       }
     }
 

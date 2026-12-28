@@ -1,6 +1,7 @@
 {
-  "name": "Gestão de Conexões",
-  "short_name": "Conexões",
+  "name": "TagMap",
+  "short_name": "TagMap",
+  "description": "Mapeamento de TAGs, conexões e topologia de campo",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#ffffff",
