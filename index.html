@@ -3,16 +3,86 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gestão de Conexões</title>
+  <title>Projeto Conexões</title>
   <link rel="manifest" href="manifest.json" />
   <script src="config.js"></script>
   <style>
     body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
-    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
-    .user-badge { background: rgba(255,255,255,0.25); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
-    .tab { flex: 1; padding: 10px 4px; text-align: center; background: #e9ecef; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
-    .tab.active { background: #0066cc; color: white; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 14px; gap: 8px; }
+    .btn-menu-trigger {
+      background: rgba(0, 0, 0, 0.22);
+      color: inherit;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-weight: bold;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .user-badge { background: rgba(255,255,255,0.25); padding: 6px 8px; border-radius: 5px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+
+    /* MENU LATERAL (DRAWER) */
+    .drawer-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.55); z-index: 9000;
+      display: none;
+    }
+    .drawer-sidebar {
+      position: fixed; top: 0; left: 0; width: 270px; height: 100%;
+      background: #fff; z-index: 9001;
+      box-shadow: 3px 0 15px rgba(0, 0, 0, 0.25);
+      display: flex; flex-direction: column;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease-out;
+    }
+    .drawer-sidebar.aberto { transform: translateX(0); }
+    .drawer-header {
+      background: #0066cc; color: #fff; padding: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .drawer-header strong { font-size: 16px; display: block; }
+    .drawer-header small { font-size: 12px; opacity: 0.9; display: block; margin-top: 2px; }
+    .btn-fechar-drawer {
+      background: rgba(255,255,255,0.2); border: none; color: #fff;
+      font-size: 18px; font-weight: bold; width: 32px; height: 32px;
+      border-radius: 6px; cursor: pointer;
+    }
+    .drawer-nav {
+      flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+    }
+    .drawer-item {
+      display: flex; align-items: center; gap: 12px;
+      width: 100%; padding: 13px 14px; border: 1px solid #e0e0e0;
+      border-radius: 8px; background: #f8f9fa; color: #222;
+      font-size: 15px; font-weight: bold; text-align: left;
+      cursor: pointer; text-decoration: none; box-sizing: border-box;
+    }
+    .drawer-item:hover, .drawer-item:active { background: #e9ecef; }
+    .drawer-item.active { background: #0066cc; color: #fff; border-color: #0066cc; }
+
+    /* SUBMENU RETRÁTIL DE EDIÇÃO */
+    .drawer-submenu {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding-left: 16px;
+      margin-top: -2px;
+    }
+    .drawer-subitem {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 10px 12px;
+      border: 1px solid #d0d7de; border-left: 3px solid #0066cc;
+      border-radius: 6px; background: #fff; color: #222;
+      font-size: 14px; font-weight: bold; text-decoration: none;
+      box-sizing: border-box;
+    }
+    .drawer-subitem:hover, .drawer-subitem:active { background: #e9ecef; color: #0066cc; }
+
+    .drawer-footer {
+      padding: 12px; border-top: 1px solid #eee;
+    }
+
     .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
     label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -34,18 +104,6 @@
     .btn-tag.vazio { background: #6c757d; }
     .btn-tag.nao-cadastrado { background: #ffc107; color: #000; }
 
-    .menu-edicao-grid { display: flex; flex-direction: column; gap: 12px; }
-    .btn-menu-edicao {
-      display: flex; align-items: center; gap: 14px;
-      padding: 16px; background: #fff; border: 1px solid #ccc;
-      border-radius: 8px; text-decoration: none; color: #222;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.05); transition: background 0.15s;
-    }
-    .btn-menu-edicao:active, .btn-menu-edicao:hover { background: #e9ecef; border-color: #0066cc; }
-    .btn-menu-icone { font-size: 26px; width: 36px; text-align: center; }
-    .btn-menu-texto strong { display: block; font-size: 16px; color: #0066cc; margin-bottom: 2px; }
-    .btn-menu-texto small { display: block; font-size: 12px; color: #555; }
-
     .autocomplete-wrapper { position: relative; flex: 1; }
     .lista-sugestoes-custom {
       position: absolute; top: 100%; left: 0; right: 0;
@@ -61,18 +119,69 @@
 </head>
 <body>
 
+  <!-- BARRA SUPERIOR FIXA -->
   <div id="barra-status" class="status-bar" style="background:#e9ecef;">
-    <span id="texto-rede">Carregando...</span>
+    <button type="button" id="btn-abrir-drawer" class="btn-menu-trigger" onclick="abrirMenuLateral()" style="display:none;">☰ Menu</button>
+    <span id="texto-rede" style="flex:1; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Carregando...</span>
     <span id="badge-usuario" class="user-badge" onclick="gerenciarSessao()">🔒 ...</span>
   </div>
 
-  <!-- BARRA DE ABAS -->
-  <div class="tabs" id="barra-abas" style="display:none;">
-    <div class="tab active" id="tab-consultar" onclick="mudarAba('consultar')">Consultar</div>
-    <div class="tab" onclick="window.location.href='topologia.html'">Topologia</div>
-    <div class="tab" id="tab-edicao" onclick="mudarAba('edicao')" style="display:none;">Edição</div>
-    <div class="tab" id="tab-perfil" onclick="mudarAba('perfil')">Perfil</div>
-  </div>
+  <!-- FUNDO ESCURO E GAVETA LATERAL -->
+  <div id="drawer-overlay" class="drawer-overlay" onclick="fecharMenuLateral()"></div>
+  <aside id="drawer-sidebar" class="drawer-sidebar">
+    <div class="drawer-header">
+      <div>
+        <strong>Projeto Conexões</strong>
+        <small id="drawer-nome-base">Unidade</small>
+      </div>
+      <button type="button" class="btn-fechar-drawer" onclick="fecharMenuLateral()">✕</button>
+    </div>
+
+    <nav class="drawer-nav">
+      <button type="button" class="drawer-item active" id="nav-consultar" onclick="navegarMenuLateral('consultar')">
+        <span>🔍</span> <span>Consultar TAGs</span>
+      </button>
+
+      <a href="topologia.html" class="drawer-item">
+        <span>🗺️</span> <span>Topologia</span>
+      </a>
+
+      <!-- BOTÃO EDIÇÃO QUE EXPANDE O SUBMENU -->
+      <button type="button" class="drawer-item" id="nav-edicao" onclick="toggleSubmenuEdicao()" style="display:none; justify-content:space-between;">
+        <span style="display:flex; align-items:center; gap:12px;"><span>🛠️</span> <span>Edição</span></span>
+        <span id="seta-submenu-edicao" style="font-size:12px;">▸</span>
+      </button>
+
+      <!-- SUBMENU RETRÁTIL DE EDIÇÃO -->
+      <div id="submenu-edicao" class="drawer-submenu">
+        <a href="tags.html" id="menu-btn-tags" class="drawer-subitem" style="display:none;">
+          <span>🏷️</span> <span>Gerenciar TAGs</span>
+        </a>
+        <a href="modelos.html" id="menu-btn-modelos" class="drawer-subitem" style="display:none;">
+          <span>🧩</span> <span>Gerenciar Modelos</span>
+        </a>
+        <a href="cabos.html" id="menu-btn-cabos" class="drawer-subitem" style="display:none;">
+          <span>🔌</span> <span>Gerenciar Cabos</span>
+        </a>
+        <a href="usuarios.html" id="menu-btn-usuarios" class="drawer-subitem" style="display:none;">
+          <span>👥</span> <span>Gerenciar Usuários</span>
+        </a>
+        <a href="import-export.html" id="menu-btn-import" class="drawer-subitem" style="display:none;">
+          <span>📊</span> <span>Import / Export Excel</span>
+        </a>
+      </div>
+
+      <button type="button" class="drawer-item" id="nav-perfil" onclick="navegarMenuLateral('perfil')">
+        <span>👤</span> <span>Perfil</span>
+      </button>
+    </nav>
+
+    <div class="drawer-footer">
+      <button type="button" class="btn btn-danger" style="width:100%;" onclick="fecharMenuLateral(); gerenciarSessao();">
+        🚪 Sair / Trocar de Base
+      </button>
+    </div>
+  </aside>
 
   <div id="loading" style="text-align:center; padding: 20px;">Sincronizando base de dados...</div>
 
@@ -144,55 +253,7 @@
     </div>
   </div>
 
-  <!-- TELA 2: PAINEL DE EDIÇÃO -->
-  <div id="tela-edicao" style="display:none;">
-    <div class="box" style="margin-bottom:0;">
-      <label style="font-size:16px; margin-bottom:12px;">🛠️ Painel de Gerenciamento</label>
-      <div class="menu-edicao-grid">
-        <a href="tags.html" id="menu-btn-tags" class="btn-menu-edicao" style="display:none;">
-          <div class="btn-menu-icone">🏷️</div>
-          <div class="btn-menu-texto">
-            <strong>Gerenciar TAGs</strong>
-            <small>Cadastrar e editar equipamentos, locais e conexões</small>
-          </div>
-        </a>
-
-        <a href="modelos.html" id="menu-btn-modelos" class="btn-menu-edicao" style="display:none;">
-          <div class="btn-menu-icone">🧩</div>
-          <div class="btn-menu-texto">
-            <strong>Gerenciar Modelos</strong>
-            <small>Definir portas superiores/inferiores, cores e protocolos</small>
-          </div>
-        </a>
-
-        <a href="cabos.html" id="menu-btn-cabos" class="btn-menu-edicao" style="display:none;">
-          <div class="btn-menu-icone">🔌</div>
-          <div class="btn-menu-texto">
-            <strong>Gerenciar Cabos / Protocolos</strong>
-            <small>Cadastrar tipos de redes e cores das linhas na topologia</small>
-          </div>
-        </a>
-
-        <a href="usuarios.html" id="menu-btn-usuarios" class="btn-menu-edicao" style="display:none;">
-          <div class="btn-menu-icone">👥</div>
-          <div class="btn-menu-texto">
-            <strong>Gerenciar Usuários</strong>
-            <small>Criar contas, redefinir senhas e controlar permissões</small>
-          </div>
-        </a>
-
-        <a href="import-export.html" id="menu-btn-import" class="btn-menu-edicao" style="display:none;">
-          <div class="btn-menu-icone">📊</div>
-          <div class="btn-menu-texto">
-            <strong>Import / Export Excel</strong>
-            <small>Baixar modelos ou importar TAGs em lote via planilha (.xlsx)</small>
-          </div>
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- TELA 3: PERFIL E TROCA DE SENHA -->
+  <!-- TELA 2: PERFIL E TROCA DE SENHA -->
   <div id="tela-perfil" style="display:none;">
     <div class="info-card">
       <h2 id="perfil-nome">Usuário</h2>
@@ -224,6 +285,30 @@
     let db = JSON.parse(localStorage.getItem(CHAVE_DB_CACHE)) || { nomeBase: '', dispositivos: [], modelos: [], usuarios: [], tiposCabo: [] };
     let filaPendente = JSON.parse(localStorage.getItem(CHAVE_FILA_SYNC)) || [];
     let usuarioLogado = JSON.parse(localStorage.getItem(CHAVE_USUARIO)) || null;
+
+    function abrirMenuLateral() {
+      document.getElementById('drawer-overlay').style.display = 'block';
+      document.getElementById('drawer-sidebar').classList.add('aberto');
+    }
+
+    function fecharMenuLateral() {
+      document.getElementById('drawer-overlay').style.display = 'none';
+      document.getElementById('drawer-sidebar').classList.remove('aberto');
+    }
+
+    function navegarMenuLateral(aba) {
+      fecharMenuLateral();
+      mudarAba(aba);
+    }
+
+    function toggleSubmenuEdicao() {
+      const sub = document.getElementById('submenu-edicao');
+      const seta = document.getElementById('seta-submenu-edicao');
+      const estaFechado = sub.style.display === 'none' || sub.style.display === '';
+
+      sub.style.display = estaFechado ? 'flex' : 'none';
+      seta.innerText = estaFechado ? '▾' : '▸';
+    }
 
     function renderizarSeletorBases() {
       const lista = obterBasesSalvas();
@@ -348,14 +433,14 @@
       const barra = document.getElementById('barra-status');
       const txtRede = document.getElementById('texto-rede');
       const badgeUser = document.getElementById('badge-usuario');
-      const barraAbas = document.getElementById('barra-abas');
+      const btnDrawer = document.getElementById('btn-abrir-drawer');
 
       if (!BASE_ATIVA) {
         barra.style.background = '#6c757d';
         barra.style.color = '#fff';
         txtRede.innerText = 'Nenhuma base conectada';
         badgeUser.innerText = '🔒 Aguardando URL';
-        barraAbas.style.display = 'none';
+        btnDrawer.style.display = 'none';
         return;
       }
 
@@ -374,11 +459,12 @@
       }
 
       if (usuarioLogado) {
-        badgeUser.innerText = `👤 ${usuarioLogado.nome} (Sair)`;
-        barraAbas.style.display = 'flex';
+        badgeUser.innerText = `👤 ${usuarioLogado.nome}`;
+        btnDrawer.style.display = 'inline-block';
+        document.getElementById('drawer-nome-base').innerText = BASE_ATIVA.nome;
 
         const podeAbrirEdicao = usuarioTemAlgumaEdicao(usuarioLogado);
-        document.getElementById('tab-edicao').style.display = podeAbrirEdicao ? 'block' : 'none';
+        document.getElementById('nav-edicao').style.display = podeAbrirEdicao ? 'flex' : 'none';
         document.getElementById('btn-atalho-editar-tag').style.display = usuarioLogado.editaTags ? 'inline-block' : 'none';
 
         document.getElementById('menu-btn-tags').style.display = usuarioLogado.editaTags ? 'flex' : 'none';
@@ -399,7 +485,7 @@
         document.getElementById('perfil-nivel').innerText = niveis.join(' • ');
       } else {
         badgeUser.innerText = `🔒 ${BASE_ATIVA.nome}`;
-        barraAbas.style.display = 'none';
+        btnDrawer.style.display = 'none';
       }
     }
 
@@ -522,14 +608,17 @@
       if (!usuarioLogado) {
         mudarAba('login');
       } else {
-        const emOutraAba =
-          document.getElementById('tela-perfil').style.display !== 'none' ||
-          document.getElementById('tela-edicao').style.display !== 'none';
+        const emOutraAba = document.getElementById('tela-perfil').style.display !== 'none';
 
         if (db.dispositivos.length > 0) {
           document.getElementById('loading').style.display = 'none';
-          if (abaInicial === 'perfil' || abaInicial === 'edicao') {
-            mudarAba(abaInicial);
+          if (abaInicial === 'perfil') {
+            mudarAba('perfil');
+          } else if (abaInicial === 'edicao') {
+            mudarAba('consultar');
+            abrirMenuLateral();
+            const sub = document.getElementById('submenu-edicao');
+            if (sub && sub.style.display !== 'flex') toggleSubmenuEdicao();
           } else if (!emOutraAba) {
             mudarAba('consultar');
           }
@@ -552,23 +641,34 @@
             document.getElementById('loading').style.display = 'none';
 
             if (usuarioLogado) {
-              const updatedMe = db.usuarios.find(u => u.usuario.toLowerCase() === usuarioLogado.usuario.toLowerCase());
+              const updatedMe = (db.usuarios || []).find(u => u.usuario.toLowerCase() === usuarioLogado.usuario.toLowerCase());
               if (updatedMe) {
                 usuarioLogado = updatedMe;
                 localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
+              } else {
+                usuarioLogado = null;
+                localStorage.removeItem(CHAVE_USUARIO);
+                renderizarSeletorBases();
+                atualizarStatusUI();
+                mudarAba('login');
+                alert("⚠️ Seu usuário foi removido pelo administrador.");
+                return;
               }
               atualizarStatusUI();
 
-              const emOutraAba =
-                document.getElementById('tela-perfil').style.display !== 'none' ||
-                document.getElementById('tela-edicao').style.display !== 'none';
+              const emOutraAba = document.getElementById('tela-perfil').style.display !== 'none';
 
               if (dispositivoParaAbrir) {
                 document.getElementById('busca').value = dispositivoParaAbrir;
                 mudarAba('consultar');
                 buscarDispositivo();
-              } else if (abaInicial === 'perfil' || abaInicial === 'edicao') {
-                mudarAba(abaInicial);
+              } else if (abaInicial === 'perfil') {
+                mudarAba('perfil');
+              } else if (abaInicial === 'edicao') {
+                mudarAba('consultar');
+                abrirMenuLateral();
+                const sub = document.getElementById('submenu-edicao');
+                if (sub && sub.style.display !== 'flex') toggleSubmenuEdicao();
               } else if (!emOutraAba) {
                 mudarAba('consultar');
               }
@@ -578,7 +678,7 @@
           })
           .catch(() => {
             document.getElementById('loading').innerText = 'Modo offline ativo.';
-            if (usuarioLogado) mudarAba((abaInicial === 'perfil' || abaInicial === 'edicao') ? abaInicial : 'consultar');
+            if (usuarioLogado) mudarAba(abaInicial === 'perfil' ? 'perfil' : 'consultar');
             else mudarAba('login');
             atualizarStatusUI();
           });
@@ -589,13 +689,13 @@
 
     function mudarAba(aba) {
       if (!usuarioLogado || !BASE_ATIVA) aba = 'login';
-      if (aba === 'edicao' && !usuarioTemAlgumaEdicao(usuarioLogado)) aba = 'consultar';
+      if (aba === 'edicao') aba = 'consultar';
 
-      ['consultar', 'edicao', 'perfil', 'login'].forEach(t => {
+      ['consultar', 'perfil', 'login'].forEach(t => {
         const el = document.getElementById('tela-' + t);
         if (el) el.style.display = (t === aba) ? 'block' : 'none';
-        const tabBtn = document.getElementById('tab-' + t);
-        if (tabBtn) tabBtn.classList.toggle('active', t === aba);
+        const navBtn = document.getElementById('nav-' + t);
+        if (navBtn) navBtn.classList.toggle('active', t === aba);
       });
     }
 

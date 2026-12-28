@@ -3,15 +3,85 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gerenciar Usuários - Gestão de Conexões</title>
+  <title>Gerenciar Usuários - Projeto Conexões</title>
   <script src="config.js"></script>
   <style>
     body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
-    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
-    .user-badge { background: rgba(255,255,255,0.25); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
-    .tab { flex: 1; padding: 10px 4px; text-align: center; background: #e9ecef; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
-    .tab.active { background: #0066cc; color: white; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 14px; gap: 8px; }
+    .btn-menu-trigger {
+      background: rgba(0, 0, 0, 0.22);
+      color: inherit;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-weight: bold;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .user-badge { background: rgba(255,255,255,0.25); padding: 6px 8px; border-radius: 5px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+
+    /* MENU LATERAL (DRAWER) */
+    .drawer-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.55); z-index: 9000;
+      display: none;
+    }
+    .drawer-sidebar {
+      position: fixed; top: 0; left: 0; width: 270px; height: 100%;
+      background: #fff; z-index: 9001;
+      box-shadow: 3px 0 15px rgba(0, 0, 0, 0.25);
+      display: flex; flex-direction: column;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease-out;
+    }
+    .drawer-sidebar.aberto { transform: translateX(0); }
+    .drawer-header {
+      background: #0066cc; color: #fff; padding: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .drawer-header strong { font-size: 16px; display: block; }
+    .drawer-header small { font-size: 12px; opacity: 0.9; display: block; margin-top: 2px; }
+    .btn-fechar-drawer {
+      background: rgba(255,255,255,0.2); border: none; color: #fff;
+      font-size: 18px; font-weight: bold; width: 32px; height: 32px;
+      border-radius: 6px; cursor: pointer;
+    }
+    .drawer-nav {
+      flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+    }
+    .drawer-item {
+      display: flex; align-items: center; gap: 12px;
+      width: 100%; padding: 13px 14px; border: 1px solid #e0e0e0;
+      border-radius: 8px; background: #f8f9fa; color: #222;
+      font-size: 15px; font-weight: bold; text-align: left;
+      cursor: pointer; text-decoration: none; box-sizing: border-box;
+    }
+    .drawer-item:hover, .drawer-item:active { background: #e9ecef; }
+
+    /* SUBMENU RETRÁTIL DE EDIÇÃO */
+    .drawer-submenu {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-left: 16px;
+      margin-top: -2px;
+    }
+    .drawer-subitem {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 10px 12px;
+      border: 1px solid #d0d7de; border-left: 3px solid #0066cc;
+      border-radius: 6px; background: #fff; color: #222;
+      font-size: 14px; font-weight: bold; text-decoration: none;
+      box-sizing: border-box;
+    }
+    .drawer-subitem:hover, .drawer-subitem:active { background: #e9ecef; color: #0066cc; }
+    .drawer-subitem.active { background: #0066cc; color: #fff; border-color: #0066cc; }
+
+    .drawer-footer {
+      padding: 12px; border-top: 1px solid #eee;
+    }
+
     .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
     label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -19,80 +89,119 @@
     .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
     .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
     .btn-danger { background: #dc3545; color: #fff; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; }
 
-    .check-row { display: flex; align-items: center; gap: 10px; background: #fff; padding: 10px; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 8px; cursor: pointer; font-size: 14px; font-weight: bold; }
-    .check-row input[type="checkbox"] { width: 18px; height: 18px; flex: none; margin: 0; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; font-weight: bold; cursor: pointer; }
+    .checkbox-row input[type="checkbox"] { width: 18px; height: 18px; flex: none; margin: 0; }
   </style>
 </head>
 <body>
 
+  <!-- BARRA SUPERIOR FIXA -->
   <div id="barra-status" class="status-bar" style="background:#e9ecef;">
-    <span id="texto-rede">Carregando...</span>
+    <button type="button" class="btn-menu-trigger" onclick="abrirMenuLateral()">☰ Menu</button>
+    <span id="texto-rede" style="flex:1; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Carregando...</span>
     <span id="badge-usuario" class="user-badge" onclick="sairDaConta()">🔒 ...</span>
   </div>
 
-  <div class="tabs">
-    <div class="tab" onclick="window.location.href='index.html'">Consultar</div>
-    <div class="tab" onclick="window.location.href='topologia.html'">Topologia</div>
-    <div class="tab active" onclick="window.location.href='index.html?aba=edicao'">Edição</div>
-    <div class="tab" onclick="window.location.href='index.html?aba=perfil'">Perfil</div>
-  </div>
+  <!-- FUNDO ESCURO E GAVETA LATERAL -->
+  <div id="drawer-overlay" class="drawer-overlay" onclick="fecharMenuLateral()"></div>
+  <aside id="drawer-sidebar" class="drawer-sidebar">
+    <div class="drawer-header">
+      <div>
+        <strong>Projeto Conexões</strong>
+        <small id="drawer-nome-base">Unidade</small>
+      </div>
+      <button type="button" class="btn-fechar-drawer" onclick="fecharMenuLateral()">✕</button>
+    </div>
 
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-    <strong style="font-size:16px; color:#0066cc;">👥 Gerenciar Usuários</strong>
-    <a href="index.html?aba=edicao" class="btn btn-sec btn-sm" style="text-decoration:none;">&larr; Painel Edição</a>
-  </div>
+    <nav class="drawer-nav">
+      <a href="index.html" class="drawer-item">
+        <span>🔍</span> <span>Consultar TAGs</span>
+      </a>
 
-  <!-- SELECIONAR USUÁRIO EXISTENTE -->
+      <a href="topologia.html" class="drawer-item">
+        <span>🗺️</span> <span>Topologia</span>
+      </a>
+
+      <!-- BOTÃO EDIÇÃO COM SUBMENU EXPANDIDO -->
+      <button type="button" class="drawer-item" id="nav-edicao" onclick="toggleSubmenuEdicao()" style="justify-content:space-between;">
+        <span style="display:flex; align-items:center; gap:12px;"><span>🛠️</span> <span>Edição</span></span>
+        <span id="seta-submenu-edicao" style="font-size:12px;">▾</span>
+      </button>
+
+      <div id="submenu-edicao" class="drawer-submenu">
+        <a href="tags.html" id="menu-btn-tags" class="drawer-subitem" style="display:none;">
+          <span>🏷️</span> <span>Gerenciar TAGs</span>
+        </a>
+        <a href="modelos.html" id="menu-btn-modelos" class="drawer-subitem" style="display:none;">
+          <span>🧩</span> <span>Gerenciar Modelos</span>
+        </a>
+        <a href="cabos.html" id="menu-btn-cabos" class="drawer-subitem" style="display:none;">
+          <span>🔌</span> <span>Gerenciar Cabos</span>
+        </a>
+        <button type="button" id="menu-btn-usuarios" class="drawer-subitem active" onclick="fecharMenuLateral()">
+          <span>👥</span> <span>Gerenciar Usuários</span>
+        </button>
+        <a href="import-export.html" id="menu-btn-import" class="drawer-subitem" style="display:none;">
+          <span>📊</span> <span>Import / Export Excel</span>
+        </a>
+      </div>
+
+      <a href="index.html?aba=perfil" class="drawer-item">
+        <span>👤</span> <span>Perfil</span>
+      </a>
+    </nav>
+
+    <div class="drawer-footer">
+      <button type="button" class="btn btn-danger" style="width:100%;" onclick="fecharMenuLateral(); sairDaConta();">
+        🚪 Sair / Trocar de Base
+      </button>
+    </div>
+  </aside>
+
   <div class="box">
-    <label>Selecionar Usuário Existente:</label>
+    <label>👥 Selecionar Usuário para Editar:</label>
     <div class="row" style="margin-bottom:0;">
-      <select id="select-edit-user" onchange="prepararEdicaoUsuario()">
-        <option value="">Selecione um usuário para editar ou crie novo abaixo...</option>
+      <select id="select-edit-user" onchange="prepararEdicaoUser()">
+        <option value="">Selecione um usuário cadastrado ou crie novo abaixo...</option>
       </select>
     </div>
   </div>
 
-  <!-- FORMULÁRIO DE CADASTRO / EDIÇÃO DE USUÁRIO -->
   <div class="box" id="box-form-user" style="margin-bottom:0;">
     <label id="titulo-form-user">Cadastrar Novo Usuário</label>
     <input type="hidden" id="edit-user-original" />
-    <div class="row"><input type="text" id="novo-user-login" placeholder="Login de acesso (ex: joao.silva)" /></div>
-    <div class="row"><input type="text" id="novo-user-nome" placeholder="Nome completo (ex: João Silva)" /></div>
-    <div class="row"><input type="password" id="novo-user-senha" placeholder="Senha (deixe em branco p/ manter atual)" /></div>
+    <div class="row"><input type="text" id="novo-user-nome" placeholder="Nome Completo (ex: João Silva)" /></div>
+    <div class="row"><input type="text" id="novo-user-login" placeholder="Login de Acesso (ex: jsilva)" /></div>
+    <div class="row"><input type="password" id="novo-user-senha" placeholder="Senha (em branco mantém a atual na edição)" /></div>
 
-    <label style="margin-top:12px; margin-bottom:8px; color:#444;">Níveis de Permissão:</label>
+    <div style="background:#fff; border:1px solid #ccc; border-radius:6px; padding:10px; margin-bottom:10px;">
+      <label style="margin-bottom:8px;">Permissões de Acesso:</label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="perm-edita-tags" />
+        <span>🏷️ Editar TAGs (Cadastrar e editar equipamentos)</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="perm-edita-modelos" />
+        <span>🧩 Editar Modelos (Cadastrar e configurar portas)</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="perm-edita-cabos" />
+        <span>🔌 Editar Cabos (Cadastrar redes e cores)</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="perm-admin-usuarios" />
+        <span>👥 Gerenciar Usuários (Criar contas e permissões)</span>
+      </label>
+      <label class="checkbox-row" style="margin-bottom:0;">
+        <input type="checkbox" id="perm-import-export" />
+        <span>📊 Import / Export Excel (.xlsx)</span>
+      </label>
+    </div>
 
-    <label class="check-row">
-      <input type="checkbox" id="chk-edita-tags" />
-      <span>🏷️ Gerenciar TAGs (Criar e editar equipamentos)</span>
-    </label>
-
-    <label class="check-row">
-      <input type="checkbox" id="chk-edita-modelos" />
-      <span>🧩 Gerenciar Modelos (Portas e cores)</span>
-    </label>
-
-    <label class="check-row">
-      <input type="checkbox" id="chk-edita-cabos" />
-      <span>🔌 Gerenciar Cabos / Protocolos</span>
-    </label>
-
-    <label class="check-row">
-      <input type="checkbox" id="chk-admin-usuarios" />
-      <span>👥 Administrar Usuários e Permissões</span>
-    </label>
-
-    <label class="check-row">
-      <input type="checkbox" id="chk-import-export" />
-      <span>📊 Importar / Exportar Planilha Excel</span>
-    </label>
-
-    <div class="row" style="margin-top:14px; margin-bottom:0;">
+    <div class="row" style="margin-bottom:0;">
       <button class="btn" style="flex:2;" id="btn-salvar-user" onclick="salvarUsuario()">Salvar Usuário</button>
-      <button class="btn btn-danger" style="flex:1; display:none;" id="btn-excluir-user" onclick="excluirUsuario()">Excluir</button>
-      <button class="btn btn-sec" style="flex:1; display:none;" id="btn-cancelar-user" onclick="cancelarEdicaoUsuario()">Cancelar</button>
+      <button class="btn btn-sec" style="flex:1; display:none;" id="btn-cancelar-user" onclick="cancelarEdicaoUser()">Cancelar</button>
     </div>
   </div>
 
@@ -103,6 +212,25 @@
 
     if (!API_URL || !BASE_ATIVA || !usuarioLogado || !usuarioLogado.adminUsuarios) {
       window.location.href = 'index.html';
+    }
+
+    function abrirMenuLateral() {
+      document.getElementById('drawer-overlay').style.display = 'block';
+      document.getElementById('drawer-sidebar').classList.add('aberto');
+    }
+
+    function fecharMenuLateral() {
+      document.getElementById('drawer-overlay').style.display = 'none';
+      document.getElementById('drawer-sidebar').classList.remove('aberto');
+    }
+
+    function toggleSubmenuEdicao() {
+      const sub = document.getElementById('submenu-edicao');
+      const seta = document.getElementById('seta-submenu-edicao');
+      const estaFechado = sub.style.display === 'none';
+
+      sub.style.display = estaFechado ? 'flex' : 'none';
+      seta.innerText = estaFechado ? '▾' : '▸';
     }
 
     async function gerarHashSHA256(texto) {
@@ -133,7 +261,12 @@
       }
 
       if (usuarioLogado) {
-        badgeUser.innerText = `👤 ${usuarioLogado.nome} (Sair)`;
+        badgeUser.innerText = `👤 ${usuarioLogado.nome}`;
+        document.getElementById('drawer-nome-base').innerText = BASE_ATIVA.nome;
+        document.getElementById('menu-btn-tags').style.display = usuarioLogado.editaTags ? 'flex' : 'none';
+        document.getElementById('menu-btn-modelos').style.display = usuarioLogado.editaModelos ? 'flex' : 'none';
+        document.getElementById('menu-btn-cabos').style.display = usuarioLogado.editaCabos ? 'flex' : 'none';
+        document.getElementById('menu-btn-import').style.display = usuarioLogado.importExport ? 'flex' : 'none';
       }
     }
 
@@ -173,7 +306,7 @@
 
     function sincronizarBase() {
       atualizarStatusUI();
-      atualizarListas();
+      if (db.usuarios && db.usuarios.length > 0) atualizarListas();
 
       if (navigator.onLine && filaPendente.length === 0) {
         fetch(API_URL)
@@ -181,6 +314,19 @@
           .then(dados => {
             db = dados;
             localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+
+            if (usuarioLogado && Array.isArray(dados.usuarios)) {
+              const me = dados.usuarios.find(u => u.usuario.toLowerCase() === usuarioLogado.usuario.toLowerCase());
+              if (!me || !me.adminUsuarios) {
+                if (!me) localStorage.removeItem(CHAVE_USUARIO);
+                alert("⚠️ Seu acesso a esta tela foi removido pelo administrador.");
+                window.location.href = 'index.html';
+                return;
+              }
+              usuarioLogado = me;
+              localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
+            }
+
             atualizarListas();
             atualizarStatusUI();
           });
@@ -195,136 +341,105 @@
       localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
     }
 
-    function prepararEdicaoUsuario() {
-      const uSel = document.getElementById('select-edit-user').value;
-      if (!uSel) { cancelarEdicaoUsuario(); return; }
-      const u = (db.usuarios || []).find(item => item.usuario === uSel);
+    function prepararEdicaoUser() {
+      const loginSel = document.getElementById('select-edit-user').value;
+      if (!loginSel) { cancelarEdicaoUser(); return; }
+      const u = db.usuarios.find(item => item.usuario === loginSel);
       if (!u) return;
 
-      document.getElementById('titulo-form-user').innerText = `Editando Usuário: ${u.usuario}`;
+      document.getElementById('titulo-form-user').innerText = `Editando Usuário: ${u.nome}`;
       document.getElementById('edit-user-original').value = u.usuario;
-      document.getElementById('novo-user-login').value = u.usuario;
       document.getElementById('novo-user-nome').value = u.nome;
+      document.getElementById('novo-user-login').value = u.usuario;
       document.getElementById('novo-user-senha').value = '';
-
-      document.getElementById('chk-edita-tags').checked = !!u.editaTags;
-      document.getElementById('chk-edita-modelos').checked = !!u.editaModelos;
-      document.getElementById('chk-edita-cabos').checked = !!u.editaCabos;
-      document.getElementById('chk-admin-usuarios').checked = !!u.adminUsuarios;
-      document.getElementById('chk-import-export').checked = !!u.importExport;
-
+      document.getElementById('perm-edita-tags').checked = !!u.editaTags;
+      document.getElementById('perm-edita-modelos').checked = !!u.editaModelos;
+      document.getElementById('perm-edita-cabos').checked = !!u.editaCabos;
+      document.getElementById('perm-admin-usuarios').checked = !!u.adminUsuarios;
+      document.getElementById('perm-import-export').checked = !!u.importExport;
       document.getElementById('btn-salvar-user').innerText = 'Salvar Alterações';
-      document.getElementById('btn-cancelar-user').style.display = 'inline-block';
-      document.getElementById('btn-excluir-user').style.display =
-        (u.usuario.toLowerCase() !== usuarioLogado.usuario.toLowerCase()) ? 'inline-block' : 'none';
+      document.getElementById('btn-cancelar-user').style.display = 'block';
     }
 
-    function cancelarEdicaoUsuario() {
+    function cancelarEdicaoUser() {
       document.getElementById('titulo-form-user').innerText = 'Cadastrar Novo Usuário';
       document.getElementById('edit-user-original').value = '';
-      document.getElementById('novo-user-login').value = '';
       document.getElementById('novo-user-nome').value = '';
+      document.getElementById('novo-user-login').value = '';
       document.getElementById('novo-user-senha').value = '';
-
-      document.getElementById('chk-edita-tags').checked = false;
-      document.getElementById('chk-edita-modelos').checked = false;
-      document.getElementById('chk-edita-cabos').checked = false;
-      document.getElementById('chk-admin-usuarios').checked = false;
-      document.getElementById('chk-import-export').checked = false;
-
+      document.getElementById('perm-edita-tags').checked = false;
+      document.getElementById('perm-edita-modelos').checked = false;
+      document.getElementById('perm-edita-cabos').checked = false;
+      document.getElementById('perm-admin-usuarios').checked = false;
+      document.getElementById('perm-import-export').checked = false;
       document.getElementById('select-edit-user').value = '';
       document.getElementById('btn-salvar-user').innerText = 'Salvar Usuário';
       document.getElementById('btn-cancelar-user').style.display = 'none';
-      document.getElementById('btn-excluir-user').style.display = 'none';
     }
 
     async function salvarUsuario() {
       const usuarioOriginal = document.getElementById('edit-user-original').value;
-      const usuario = document.getElementById('novo-user-login').value.trim();
       const nome = document.getElementById('novo-user-nome').value.trim();
-      const senhaDigitada = document.getElementById('novo-user-senha').value.trim();
+      const usuario = document.getElementById('novo-user-login').value.trim();
+      const senha = document.getElementById('novo-user-senha').value.trim();
+      const editaTags = document.getElementById('perm-edita-tags').checked;
+      const editaModelos = document.getElementById('perm-edita-modelos').checked;
+      const editaCabos = document.getElementById('perm-edita-cabos').checked;
+      const adminUsuarios = document.getElementById('perm-admin-usuarios').checked;
+      const importExport = document.getElementById('perm-import-export').checked;
 
-      const editaTags = document.getElementById('chk-edita-tags').checked;
-      const editaModelos = document.getElementById('chk-edita-modelos').checked;
-      const editaCabos = document.getElementById('chk-edita-cabos').checked;
-      const adminUsuarios = document.getElementById('chk-admin-usuarios').checked;
-      const importExport = document.getElementById('chk-import-export').checked;
+      if (!nome || !usuario) return alert("Preencha o Nome e o Login do usuário.");
+      if (!usuarioOriginal && !senha) return alert("Defina uma senha para o novo usuário.");
 
-      if (!usuario || !nome) return alert("Preencha o login e o nome do usuário.");
-      if (!usuarioOriginal && !senhaDigitada) return alert("Defina uma senha para o novo usuário.");
-
-      const jaExiste = (db.usuarios || []).some(u =>
-        u.usuario.toLowerCase() === usuario.toLowerCase() &&
-        u.usuario.toLowerCase() !== usuarioOriginal.toLowerCase()
+      const loginJaExiste = db.usuarios.some(u =>
+        u.usuario.trim().toLowerCase() === usuario.toLowerCase() &&
+        u.usuario.trim().toLowerCase() !== usuarioOriginal.trim().toLowerCase()
       );
-      if (jaExiste) return alert(`🚫 O login "${usuario}" já está em uso!`);
+      if (loginJaExiste) return alert(`🚫 O Login "${usuario}" já está cadastrado na base!`);
 
-      const novaSenhaHash = senhaDigitada ? await gerarHashSHA256(senhaDigitada) : '';
+      const senhaHash = senha ? await gerarHashSHA256(senha) : '';
 
       if (usuarioOriginal) {
         const uAntigo = db.usuarios.find(u => u.usuario === usuarioOriginal);
         if (uAntigo) {
-          uAntigo.usuario = usuario;
           uAntigo.nome = nome;
-          if (novaSenhaHash) uAntigo.senhaHash = novaSenhaHash;
+          uAntigo.usuario = usuario;
+          if (senhaHash) uAntigo.senhaHash = senhaHash;
           uAntigo.editaTags = editaTags;
           uAntigo.editaModelos = editaModelos;
           uAntigo.editaCabos = editaCabos;
           uAntigo.adminUsuarios = adminUsuarios;
           uAntigo.importExport = importExport;
-
-          if (usuarioOriginal.toLowerCase() === usuarioLogado.usuario.toLowerCase()) {
-            usuarioLogado = { ...uAntigo };
-            localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
-          }
         }
+        enfileirarAcao({ acao: 'editar_usuario', usuarioOriginal, nome, usuario, senhaHash, editaTags, editaModelos, editaCabos, adminUsuarios, importExport });
       } else {
-        db.usuarios.push({
-          usuario, senhaHash: novaSenhaHash, nome,
-          editaTags, editaModelos, editaCabos, adminUsuarios, importExport
-        });
+        db.usuarios.push({ nome, usuario, senhaHash, editaTags, editaModelos, editaCabos, adminUsuarios, importExport });
+        enfileirarAcao({ acao: 'novo_usuario', nome, usuario, senhaHash, editaTags, editaModelos, editaCabos, adminUsuarios, importExport });
       }
 
-      enfileirarAcao({
-        acao: 'salvar_usuario',
-        usuarioOriginal, usuario, nome, novaSenhaHash,
-        editaTags, editaModelos, editaCabos, adminUsuarios, importExport
-      });
-
       localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
-      cancelarEdicaoUsuario();
+      cancelarEdicaoUser();
       atualizarListas();
       processarFila();
       alert("✔ Usuário salvo com sucesso!");
     }
 
-    function excluirUsuario() {
-      const usuarioAlvo = document.getElementById('edit-user-original').value;
-      if (!usuarioAlvo) return;
-      if (usuarioAlvo.toLowerCase() === usuarioLogado.usuario.toLowerCase()) {
-        return alert("Você não pode excluir seu próprio usuário logado.");
-      }
-      if (!confirm(`Tem certeza que deseja excluir permanentemente o usuário "${usuarioAlvo}"?`)) return;
-
-      db.usuarios = db.usuarios.filter(u => u.usuario !== usuarioAlvo);
-      enfileirarAcao({ acao: 'excluir_usuario', usuarioAlvo });
-      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
-      cancelarEdicaoUsuario();
-      atualizarListas();
-      processarFila();
-      alert("✔ Usuário excluído.");
-    }
-
     function atualizarListas() {
       if (db.usuarios) {
-        db.usuarios.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+        db.usuarios.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
       }
-
       const selUser = document.getElementById('select-edit-user');
       const valUser = selUser.value;
-      selUser.innerHTML = '<option value="">Selecione um usuário para editar ou crie novo abaixo...</option>';
+      selUser.innerHTML = '<option value="">Selecione um usuário cadastrado ou crie novo abaixo...</option>';
       (db.usuarios || []).forEach(u => {
-        selUser.innerHTML += `<option value="${u.usuario}">${u.nome} (${u.usuario})</option>`;
+        const roles = [];
+        if (u.editaTags) roles.push('TAGs');
+        if (u.editaModelos) roles.push('Modelos');
+        if (u.editaCabos) roles.push('Cabos');
+        if (u.adminUsuarios) roles.push('Usuários');
+        if (u.importExport) roles.push('Excel');
+        const resumoPerm = roles.length > 0 ? roles.join(', ') : 'Consulta';
+        selUser.innerHTML += `<option value="${u.usuario}">${u.nome} (${u.usuario}) - [${resumoPerm}]</option>`;
       });
       selUser.value = valUser;
     }

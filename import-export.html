@@ -1,70 +1,204 @@
-<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Importar / Exportar Excel - Gestão de Conexões</title>
+  <title>Import / Export Excel - Projeto Conexões</title>
   <script src="config.js"></script>
-  <script src="xlsx.full.min.js"></script>
+  <script src="./xlsx.full.min.js"></script>
   <style>
     body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
-    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
-    .user-badge { background: rgba(255,255,255,0.25); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
-    .tab { flex: 1; padding: 10px 4px; text-align: center; background: #e9ecef; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
-    .tab.active { background: #0066cc; color: white; }
+    .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 14px; gap: 8px; }
+    .btn-menu-trigger {
+      background: rgba(0, 0, 0, 0.22);
+      color: inherit;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-weight: bold;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .user-badge { background: rgba(255,255,255,0.25); padding: 6px 8px; border-radius: 5px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+
+    /* MENU LATERAL (DRAWER) */
+    .drawer-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.55); z-index: 9000;
+      display: none;
+    }
+    .drawer-sidebar {
+      position: fixed; top: 0; left: 0; width: 270px; height: 100%;
+      background: #fff; z-index: 9001;
+      box-shadow: 3px 0 15px rgba(0, 0, 0, 0.25);
+      display: flex; flex-direction: column;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease-out;
+    }
+    .drawer-sidebar.aberto { transform: translateX(0); }
+    .drawer-header {
+      background: #0066cc; color: #fff; padding: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .drawer-header strong { font-size: 16px; display: block; }
+    .drawer-header small { font-size: 12px; opacity: 0.9; display: block; margin-top: 2px; }
+    .btn-fechar-drawer {
+      background: rgba(255,255,255,0.2); border: none; color: #fff;
+      font-size: 18px; font-weight: bold; width: 32px; height: 32px;
+      border-radius: 6px; cursor: pointer;
+    }
+    .drawer-nav {
+      flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+    }
+    .drawer-item {
+      display: flex; align-items: center; gap: 12px;
+      width: 100%; padding: 13px 14px; border: 1px solid #e0e0e0;
+      border-radius: 8px; background: #f8f9fa; color: #222;
+      font-size: 15px; font-weight: bold; text-align: left;
+      cursor: pointer; text-decoration: none; box-sizing: border-box;
+    }
+    .drawer-item:hover, .drawer-item:active { background: #e9ecef; }
+
+    /* SUBMENU RETRÁTIL DE EDIÇÃO */
+    .drawer-submenu {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-left: 16px;
+      margin-top: -2px;
+    }
+    .drawer-subitem {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 10px 12px;
+      border: 1px solid #d0d7de; border-left: 3px solid #0066cc;
+      border-radius: 6px; background: #fff; color: #222;
+      font-size: 14px; font-weight: bold; text-decoration: none;
+      box-sizing: border-box;
+    }
+    .drawer-subitem:hover, .drawer-subitem:active { background: #e9ecef; color: #0066cc; }
+    .drawer-subitem.active { background: #0066cc; color: #fff; border-color: #0066cc; }
+
+    .drawer-footer {
+      padding: 12px; border-top: 1px solid #eee;
+    }
+
     .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
     label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
-    p.desc-ajuda { font-size: 13px; color: #555; margin: 0 0 12px 0; line-height: 1.4; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; }
-    input[type="file"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; background: #fff; font-size: 14px; width: 100%; box-sizing: border-box; }
+    input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; width: 100%; box-sizing: border-box; }
     .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
-    .btn-success { background: #198754; color: white; }
     .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; }
-    .log-box { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px; font-size: 13px; max-height: 220px; overflow-y: auto; margin-top: 10px; }
+    .btn-success { background: #198754; color: #fff; }
+    .btn-danger { background: #dc3545; color: #fff; }
+
+    .tabela-preview-wrapper { max-height: 280px; overflow: auto; border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; white-space: nowrap; }
+    th { background: #e9ecef; position: sticky; top: 0; font-weight: bold; }
+    .linha-erro { background: #f8d7da; color: #842029; }
+    .linha-ok { background: #d1e7dd; color: #0f5132; }
   </style>
 </head>
 <body>
 
+  <!-- BARRA SUPERIOR FIXA -->
   <div id="barra-status" class="status-bar" style="background:#e9ecef;">
-    <span id="texto-rede">Carregando...</span>
+    <button type="button" class="btn-menu-trigger" onclick="abrirMenuLateral()">☰ Menu</button>
+    <span id="texto-rede" style="flex:1; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Carregando...</span>
     <span id="badge-usuario" class="user-badge" onclick="sairDaConta()">🔒 ...</span>
   </div>
 
-  <div class="tabs">
-    <div class="tab" onclick="window.location.href='index.html'">Consultar</div>
-    <div class="tab" onclick="window.location.href='topologia.html'">Topologia</div>
-    <div class="tab active" onclick="window.location.href='index.html?aba=edicao'">Edição</div>
-    <div class="tab" onclick="window.location.href='index.html?aba=perfil'">Perfil</div>
-  </div>
+  <!-- FUNDO ESCURO E GAVETA LATERAL -->
+  <div id="drawer-overlay" class="drawer-overlay" onclick="fecharMenuLateral()"></div>
+  <aside id="drawer-sidebar" class="drawer-sidebar">
+    <div class="drawer-header">
+      <div>
+        <strong>Projeto Conexões</strong>
+        <small id="drawer-nome-base">Unidade</small>
+      </div>
+      <button type="button" class="btn-fechar-drawer" onclick="fecharMenuLateral()">✕</button>
+    </div>
 
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-    <strong style="font-size:16px; color:#0066cc;">📊 Importar / Exportar Excel</strong>
-    <a href="index.html?aba=edicao" class="btn btn-sec btn-sm" style="text-decoration:none;">&larr; Painel Edição</a>
-  </div>
+    <nav class="drawer-nav">
+      <a href="index.html" class="drawer-item">
+        <span>🔍</span> <span>Consultar TAGs</span>
+      </a>
 
-  <!-- EXPORTAR -->
+      <a href="topologia.html" class="drawer-item">
+        <span>🗺️</span> <span>Topologia</span>
+      </a>
+
+      <!-- BOTÃO EDIÇÃO COM SUBMENU EXPANDIDO -->
+      <button type="button" class="drawer-item" id="nav-edicao" onclick="toggleSubmenuEdicao()" style="justify-content:space-between;">
+        <span style="display:flex; align-items:center; gap:12px;"><span>🛠️</span> <span>Edição</span></span>
+        <span id="seta-submenu-edicao" style="font-size:12px;">▾</span>
+      </button>
+
+      <div id="submenu-edicao" class="drawer-submenu">
+        <a href="tags.html" id="menu-btn-tags" class="drawer-subitem" style="display:none;">
+          <span>🏷️</span> <span>Gerenciar TAGs</span>
+        </a>
+        <a href="modelos.html" id="menu-btn-modelos" class="drawer-subitem" style="display:none;">
+          <span>🧩</span> <span>Gerenciar Modelos</span>
+        </a>
+        <a href="cabos.html" id="menu-btn-cabos" class="drawer-subitem" style="display:none;">
+          <span>🔌</span> <span>Gerenciar Cabos</span>
+        </a>
+        <a href="usuarios.html" id="menu-btn-usuarios" class="drawer-subitem" style="display:none;">
+          <span>👥</span> <span>Gerenciar Usuários</span>
+        </a>
+        <button type="button" id="menu-btn-import" class="drawer-subitem active" onclick="fecharMenuLateral()">
+          <span>📊</span> <span>Import / Export Excel</span>
+        </button>
+      </div>
+
+      <a href="index.html?aba=perfil" class="drawer-item">
+        <span>👤</span> <span>Perfil</span>
+      </a>
+    </nav>
+
+    <div class="drawer-footer">
+      <button type="button" class="btn btn-danger" style="width:100%;" onclick="fecharMenuLateral(); sairDaConta();">
+        🚪 Sair / Trocar de Base
+      </button>
+    </div>
+  </aside>
+
   <div class="box">
-    <label>📤 Exportar Base para Excel (.xlsx)</label>
-    <p class="desc-ajuda">
-      Gera uma planilha com <strong>uma aba para cada Modelo</strong> cadastrado. Cada aba já vem formatada com as colunas <strong>TAG, LOCAL, DESC 1 a DESC 5</strong> e as portas exatas daquele modelo.
-    </p>
-    <button class="btn btn-success" style="width:100%;" onclick="exportarExcel()">Baixar Planilha (.xlsx)</button>
-  </div>
-
-  <!-- IMPORTAR -->
-  <div class="box" style="margin-bottom:0;">
-    <label>📥 Importar TAGs do Excel (.xlsx)</label>
-    <p class="desc-ajuda">
-      Selecione a planilha preenchida (o nome de cada aba deve corresponder ao nome do <strong>Modelo</strong>). TAGs existentes serão atualizadas e novas serão criadas.
+    <label>📥 1. Baixar Planilha Modelo por Tipo de Equipamento:</label>
+    <p style="font-size:12px; color:#555; margin:0 0 10px 0;">
+      Escolha um modelo cadastrado para gerar um arquivo <strong>.xlsx</strong> já configurado com as colunas de portas exatas e exemplos de preenchimento.
     </p>
     <div class="row">
-      <input type="file" id="input-arquivo-excel" accept=".xlsx, .xls" />
+      <select id="select-modelo-template">
+        <option value="">Selecione o Modelo...</option>
+      </select>
     </div>
-    <button class="btn" style="width:100%;" onclick="processarArquivoExcel()">Importar e Sincronizar Dados</button>
+    <div class="row" style="margin-bottom:0;">
+      <button class="btn" style="flex:1;" onclick="baixarPlanilhaModelo(false)">Baixar Modelo Vazio</button>
+      <button class="btn btn-sec" style="flex:1;" onclick="baixarPlanilhaModelo(true)">Exportar Existentes</button>
+    </div>
+  </div>
 
-    <div id="resultado-importacao" class="log-box" style="display:none;"></div>
+  <div class="box" style="margin-bottom:0;">
+    <label>📤 2. Importar Planilha (.xlsx / .csv):</label>
+    <p style="font-size:12px; color:#555; margin:0 0 10px 0;">
+      Selecione o arquivo preenchido para validar e cadastrar várias TAGs de uma vez com vínculo bidirecional automático.
+    </p>
+    <div class="row">
+      <input type="file" id="input-arquivo-excel" accept=".xlsx, .xls, .csv" onchange="processarArquivoExcel(event)" />
+    </div>
+
+    <div id="area-preview-import" style="display:none;">
+      <div id="resumo-validacao" style="font-size:13px; font-weight:bold; margin-top:8px;"></div>
+      <div class="tabela-preview-wrapper">
+        <table id="tabela-preview"></table>
+      </div>
+      <div class="row" style="margin-top:12px; margin-bottom:0;">
+        <button class="btn btn-success" style="flex:2;" id="btn-confirmar-import" onclick="confirmarImportacaoLote()">Confirmar Importação</button>
+        <button class="btn btn-sec" style="flex:1;" onclick="limparImportacao()">Limpar</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -74,6 +208,27 @@
 
     if (!API_URL || !BASE_ATIVA || !usuarioLogado || !usuarioLogado.importExport) {
       window.location.href = 'index.html';
+    }
+
+    let loteValidadoParaImportar = [];
+
+    function abrirMenuLateral() {
+      document.getElementById('drawer-overlay').style.display = 'block';
+      document.getElementById('drawer-sidebar').classList.add('aberto');
+    }
+
+    function fecharMenuLateral() {
+      document.getElementById('drawer-overlay').style.display = 'none';
+      document.getElementById('drawer-sidebar').classList.remove('aberto');
+    }
+
+    function toggleSubmenuEdicao() {
+      const sub = document.getElementById('submenu-edicao');
+      const seta = document.getElementById('seta-submenu-edicao');
+      const estaFechado = sub.style.display === 'none';
+
+      sub.style.display = estaFechado ? 'flex' : 'none';
+      seta.innerText = estaFechado ? '▾' : '▸';
     }
 
     function atualizarStatusUI() {
@@ -96,7 +251,12 @@
       }
 
       if (usuarioLogado) {
-        badgeUser.innerText = `👤 ${usuarioLogado.nome} (Sair)`;
+        badgeUser.innerText = `👤 ${usuarioLogado.nome}`;
+        document.getElementById('drawer-nome-base').innerText = BASE_ATIVA.nome;
+        document.getElementById('menu-btn-tags').style.display = usuarioLogado.editaTags ? 'flex' : 'none';
+        document.getElementById('menu-btn-modelos').style.display = usuarioLogado.editaModelos ? 'flex' : 'none';
+        document.getElementById('menu-btn-cabos').style.display = usuarioLogado.editaCabos ? 'flex' : 'none';
+        document.getElementById('menu-btn-usuarios').style.display = usuarioLogado.adminUsuarios ? 'flex' : 'none';
       }
     }
 
@@ -107,190 +267,12 @@
       }
     }
 
-    function parsePortaModelo(textoBruto) {
-      const partes = String(textoBruto || '').split(':');
-      return { nome: partes[0].trim() };
-    }
-
-    function sanitizarNomeAba(nome) {
-      return String(nome || 'Modelo').replace(/[\\\/\?\*\[\]\:]/g, '_').substring(0, 31);
-    }
-
-    function exportarExcel() {
-      if (typeof XLSX === 'undefined') {
-        return alert("Biblioteca Excel (xlsx.full.min.js) não encontrada na pasta.");
+    async function processarFila() {
+      if (!navigator.onLine || filaPendente.length === 0) {
+        atualizarStatusUI();
+        return;
       }
-      if (!db.modelos || db.modelos.length === 0) {
-        return alert("Nenhum modelo cadastrado para exportar.");
-      }
-
-      const wb = XLSX.utils.book_new();
-      const modelosOrdenados = [...db.modelos].sort((a, b) => a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true }));
-
-      modelosOrdenados.forEach(mod => {
-        const portasMod = (mod.descricoes || []).map(d => parsePortaModelo(d).nome.toUpperCase());
-        const cabecalho = ['TAG', 'LOCAL', 'DESC 1', 'DESC 2', 'DESC 3', 'DESC 4', 'DESC 5', ...portasMod];
-        const linhas = [cabecalho];
-
-        const dispsDoModelo = (db.dispositivos || [])
-          .filter(d => d.modelo.trim().toUpperCase() === mod.modelo.trim().toUpperCase())
-          .sort((a, b) => a.dispositivo.localeCompare(b.dispositivo, 'pt-BR', { numeric: true }));
-
-        dispsDoModelo.forEach(disp => {
-          const descs = disp.descricoes || ["", "", "", "", ""];
-          const con = disp.conexoes || {};
-          const valoresPortas = portasMod.map(p => con[p] || '');
-          linhas.push([
-            disp.dispositivo,
-            disp.local || '',
-            descs[0] || '',
-            descs[1] || '',
-            descs[2] || '',
-            descs[3] || '',
-            descs[4] || '',
-            ...valoresPortas
-          ]);
-        });
-
-        const ws = XLSX.utils.aoa_to_sheet(linhas);
-        XLSX.utils.book_append_sheet(wb, ws, sanitizarNomeAba(mod.modelo));
-      });
-
-      const dataHoje = new Date().toISOString().slice(0, 10);
-      const nomeArquivoBase = BASE_ATIVA.nome.replace(/[^a-zA-Z0-9_-]/g, '_');
-      XLSX.writeFile(wb, `Base_${nomeArquivoBase}_${dataHoje}.xlsx`);
-    }
-
-    function processarArquivoExcel() {
-      if (typeof XLSX === 'undefined') {
-        return alert("Biblioteca Excel (xlsx.full.min.js) não encontrada na pasta.");
-      }
-
-      const input = document.getElementById('input-arquivo-excel');
-      if (!input.files || input.files.length === 0) {
-        return alert("Selecione um arquivo .xlsx primeiro.");
-      }
-
-      const logBox = document.getElementById('resultado-importacao');
-      logBox.style.display = 'block';
-      logBox.innerHTML = '⏳ Lendo planilha...';
-
-      const leitor = new FileReader();
-      leitor.onload = function(e) {
-        try {
-          const dadosBin = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(dadosBin, { type: 'array' });
-
-          const registrosImportados = [];
-          const avisos = [];
-
-          workbook.SheetNames.forEach(nomeAba => {
-            const modEncontrado = db.modelos.find(
-              m => sanitizarNomeAba(m.modelo).toUpperCase() === nomeAba.trim().toUpperCase()
-            );
-
-            if (!modEncontrado) {
-              avisos.push(`⚠️ Aba "${nomeAba}" ignorada (Modelo não cadastrado no sistema).`);
-              return;
-            }
-
-            const ws = workbook.Sheets[nomeAba];
-            const matriz = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-            if (matriz.length < 2) return;
-
-            const cabecalho = matriz[0].map(c => String(c || '').trim().toUpperCase());
-            const idxTag = cabecalho.indexOf('TAG');
-            if (idxTag === -1) {
-              avisos.push(`⚠️ Aba "${nomeAba}" ignorada (Coluna "TAG" não encontrada na linha 1).`);
-              return;
-            }
-
-            const idxLocal = cabecalho.indexOf('LOCAL');
-            const idxDesc = [1, 2, 3, 4, 5].map(n => cabecalho.indexOf(`DESC ${n}`));
-
-            const portasValidasMod = new Set(
-              (modEncontrado.descricoes || []).map(d => parsePortaModelo(d).nome.toUpperCase())
-            );
-
-            const colsPortas = [];
-            cabecalho.forEach((colNome, idx) => {
-              if (portasValidasMod.has(colNome)) {
-                colsPortas.push({ nomePorta: colNome, idx });
-              }
-            });
-
-            for (let r = 1; r < matriz.length; r++) {
-              const linha = matriz[r];
-              const tag = String(linha[idxTag] || '').trim().toUpperCase();
-              if (!tag) continue;
-
-              const local = idxLocal > -1 ? String(linha[idxLocal] || '').trim().toUpperCase() : '';
-              const descricoes = idxDesc.map(idx => (idx > -1 ? String(linha[idx] || '').trim() : ''));
-              const conexoes = {};
-
-              colsPortas.forEach(cp => {
-                const destino = String(linha[cp.idx] || '').trim().toUpperCase();
-                if (destino) {
-                  conexoes[cp.nomePorta] = destino;
-                }
-              });
-
-              registrosImportados.push({
-                dispositivo: tag,
-                modelo: modEncontrado.modelo,
-                local,
-                descricoes,
-                conexoes
-              });
-            }
-          });
-
-          if (registrosImportados.length === 0) {
-            logBox.innerHTML = `<strong>❌ Nenhum registro válido encontrado.</strong><br>${avisos.join('<br>')}`;
-            return;
-          }
-
-          registrosImportados.forEach(reg => {
-            const existente = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === reg.dispositivo);
-            if (existente) {
-              existente.modelo = reg.modelo;
-              existente.local = reg.local;
-              existente.descricoes = reg.descricoes;
-              existente.conexoes = reg.conexoes;
-            } else {
-              db.dispositivos.push(reg);
-            }
-          });
-
-          localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
-
-          filaPendente.push({
-            acao: 'importar_lote',
-            registros: registrosImportados,
-            auth: { usuario: usuarioLogado.usuario, senhaHash: usuarioLogado.senhaHash }
-          });
-          localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
-
-          let htmlResumo = `<strong>✔ ${registrosImportados.length} TAGs processadas com sucesso!</strong>`;
-          if (avisos.length > 0) {
-            htmlResumo += `<br><br>${avisos.join('<br>')}`;
-          }
-          logBox.innerHTML = htmlResumo;
-          input.value = '';
-
-          sincronizarFila();
-        } catch (err) {
-          logBox.innerHTML = `❌ Erro ao ler arquivo Excel: ${err.message}`;
-        }
-      };
-
-      leitor.readAsArrayBuffer(input.files[0]);
-    }
-
-    async function sincronizarFila() {
       atualizarStatusUI();
-      if (!navigator.onLine || filaPendente.length === 0) return;
-
       while (filaPendente.length > 0) {
         const item = filaPendente[0];
         try {
@@ -309,23 +291,296 @@
           break;
         }
       }
-      atualizarStatusUI();
+      sincronizarBase();
     }
 
-    window.addEventListener('online', sincronizarFila);
+    function sincronizarBase() {
+      atualizarStatusUI();
+      if (db.modelos.length > 0) atualizarListas();
+
+      if (navigator.onLine && filaPendente.length === 0) {
+        fetch(API_URL)
+          .then(res => res.json())
+          .then(dados => {
+            db = dados;
+            localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+
+            if (usuarioLogado && Array.isArray(dados.usuarios)) {
+              const me = dados.usuarios.find(u => u.usuario.toLowerCase() === usuarioLogado.usuario.toLowerCase());
+              if (!me || !me.importExport) {
+                if (!me) localStorage.removeItem(CHAVE_USUARIO);
+                alert("⚠️ Seu acesso a esta tela foi removido pelo administrador.");
+                window.location.href = 'index.html';
+                return;
+              }
+              usuarioLogado = me;
+              localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
+            }
+
+            atualizarListas();
+            atualizarStatusUI();
+          });
+      }
+    }
+
+    function enfileirarAcao(payload) {
+      if (usuarioLogado) {
+        payload.auth = { usuario: usuarioLogado.usuario, senhaHash: usuarioLogado.senhaHash };
+      }
+      filaPendente.push(payload);
+      localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+    }
+
+    function parsePortaModelo(textoBruto) {
+      const partes = String(textoBruto || '').split(':');
+      const nome = partes[0].trim();
+      const dir = (partes[1] || 'OUT').trim().toUpperCase();
+      const tipoCabo = (partes[2] || '').trim();
+      return { nome, isSuperior: (dir === 'IN' || dir === 'SUP' || dir === 'UP'), tipoCabo };
+    }
+
+    function baixarPlanilhaModelo(incluirExistentes) {
+      if (typeof XLSX === 'undefined') {
+        return alert("A biblioteca Excel (xlsx.full.min.js) não foi carregada. Verifique se o arquivo está na pasta do projeto.");
+      }
+
+      const modNome = document.getElementById('select-modelo-template').value;
+      if (!modNome) return alert("Selecione primeiro um Modelo na lista.");
+
+      const mod = db.modelos.find(m => m.modelo === modNome);
+      if (!mod) return;
+
+      const portas = (mod.descricoes || []).map((desc, idx) => parsePortaModelo(desc || `Con ${idx + 1}`).nome);
+      const cabecalhos = ['TAG', 'MODELO', 'LOCAL', 'DESC 1', 'DESC 2', 'DESC 3', 'DESC 4', 'DESC 5', ...portas];
+      const linhas = [cabecalhos];
+
+      if (incluirExistentes) {
+        const existentes = db.dispositivos.filter(d => d.modelo.trim().toUpperCase() === mod.modelo.trim().toUpperCase());
+        existentes.forEach(disp => {
+          const d = disp.descricoes || [];
+          const valoresPortas = portas.map(p => (disp.conexoes && disp.conexoes[p.toUpperCase()]) ? disp.conexoes[p.toUpperCase()] : '');
+          linhas.push([disp.dispositivo, disp.modelo, disp.local, d[0] || '', d[1] || '', d[2] || '', d[3] || '', d[4] || '', ...valoresPortas]);
+        });
+      } else {
+        const exemploPortas = portas.map(() => '');
+        linhas.push(['EXEMPLO-01', mod.modelo, 'LOCAL-01', 'Descrição opcional 1', '', '', '', '', ...exemploPortas]);
+      }
+
+      const ws = XLSX.utils.aoa_to_sheet(linhas);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'TAGs');
+      const sufixo = incluirExistentes ? 'Exportados' : 'Modelo';
+      XLSX.writeFile(wb, `TAGs_${mod.modelo}_${sufixo}.xlsx`);
+    }
+
+    function processarArquivoExcel(event) {
+      if (typeof XLSX === 'undefined') {
+        return alert("A biblioteca Excel (xlsx.full.min.js) não foi carregada.");
+      }
+
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+          validarLinhasExcel(rows);
+        } catch (err) {
+          alert("Erro ao ler o arquivo Excel: " + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function validarLinhasExcel(rows) {
+      loteValidadoParaImportar = [];
+      const areaPreview = document.getElementById('area-preview-import');
+      const tabela = document.getElementById('tabela-preview');
+      const resumo = document.getElementById('resumo-validacao');
+      const btnConfirmar = document.getElementById('btn-confirmar-import');
+
+      if (!rows || rows.length === 0) {
+        alert("A planilha selecionada está vazia.");
+        return;
+      }
+
+      const tagsExistentesSet = new Set(db.dispositivos.map(d => d.dispositivo.trim().toUpperCase()));
+      const tagsNoProprioArquivoSet = new Set();
+
+      let qtdValidas = 0;
+      let qtdErros = 0;
+
+      let htmlTabela = `
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>TAG</th>
+            <th>Modelo</th>
+            <th>Local</th>
+            <th>Conexões</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+      rows.forEach((row) => {
+        const norm = {};
+        Object.keys(row).forEach(k => { norm[k.trim().toUpperCase()] = String(row[k] || '').trim(); });
+
+        const tag = (norm['TAG'] || norm['DISPOSITIVO'] || '').toUpperCase();
+        const modelo = (norm['MODELO'] || '').toUpperCase();
+        const local = (norm['LOCAL'] || '').toUpperCase();
+        const descricoes = [
+          norm['DESC 1'] || '',
+          norm['DESC 2'] || '',
+          norm['DESC 3'] || '',
+          norm['DESC 4'] || '',
+          norm['DESC 5'] || ''
+        ];
+
+        if (!tag && !modelo) return;
+
+        let motivoErro = '';
+        const modObj = db.modelos.find(m => m.modelo.trim().toUpperCase() === modelo);
+
+        if (!tag) motivoErro = 'TAG vazia';
+        else if (tagsExistentesSet.has(tag)) motivoErro = 'TAG já existe na base';
+        else if (tagsNoProprioArquivoSet.has(tag)) motivoErro = 'TAG duplicada na planilha';
+        else if (!modelo || !modObj) motivoErro = `Modelo "${modelo}" não cadastrado`;
+
+        const conexoesObj = {};
+        let resumoConexoes = [];
+
+        if (modObj) {
+          const portasModelo = (modObj.descricoes || []).map((d, i) => parsePortaModelo(d || `Con ${i + 1}`));
+          portasModelo.forEach(p => {
+            const chave = p.nome.toUpperCase();
+            const destino = (norm[chave] || '').toUpperCase();
+            if (destino) {
+              conexoesObj[chave] = destino;
+              resumoConexoes.push(`${p.nome}→${destino}`);
+            }
+          });
+        }
+
+        if (motivoErro) {
+          qtdErros++;
+          htmlTabela += `
+            <tr class="linha-erro">
+              <td>❌ ${motivoErro}</td>
+              <td>${tag || '-'}</td>
+              <td>${modelo || '-'}</td>
+              <td>${local || '-'}</td>
+              <td>${resumoConexoes.join(', ')}</td>
+            </tr>`;
+        } else {
+          qtdValidas++;
+          tagsNoProprioArquivoSet.add(tag);
+          loteValidadoParaImportar.push({
+            dispositivo: tag,
+            modelo: modObj.modelo,
+            local,
+            descricoes,
+            conexoes: conexoesObj
+          });
+          htmlTabela += `
+            <tr class="linha-ok">
+              <td>✔ Pronta</td>
+              <td>${tag}</td>
+              <td>${modObj.modelo}</td>
+              <td>${local}</td>
+              <td>${resumoConexoes.join(', ') || 'Nenhuma'}</td>
+            </tr>`;
+        }
+      });
+
+      htmlTabela += '</tbody>';
+      tabela.innerHTML = htmlTabela;
+      resumo.innerText = `Resultado: ${qtdValidas} pronta(s) para importar | ${qtdErros} com erro/ignorada(s).`;
+      btnConfirmar.style.display = qtdValidas > 0 ? 'block' : 'none';
+      areaPreview.style.display = 'block';
+    }
+
+    function confirmarImportacaoLote() {
+      if (loteValidadoParaImportar.length === 0) return;
+      if (!confirm(`Confirma a importação de ${loteValidadoParaImportar.length} nova(s) TAG(s)?`)) return;
+
+      loteValidadoParaImportar.forEach(novoItem => {
+        db.dispositivos.push(novoItem);
+        enfileirarAcao({
+          acao: 'novo_dispositivo',
+          dispositivo: novoItem.dispositivo,
+          modelo: novoItem.modelo,
+          local: novoItem.local,
+          descricoes: novoItem.descricoes,
+          conexoes: novoItem.conexoes
+        });
+
+        Object.keys(novoItem.conexoes).forEach(portaOrigem => {
+          const destino = novoItem.conexoes[portaOrigem];
+          const dispDest = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === destino);
+          if (!dispDest) return;
+
+          const modDest = db.modelos.find(m => m.modelo.trim().toUpperCase() === dispDest.modelo.trim().toUpperCase());
+          if (!modDest) return;
+
+          if (!dispDest.conexoes) dispDest.conexoes = {};
+
+          const jaAponta = Object.values(dispDest.conexoes).some(v => String(v).trim().toUpperCase() === novoItem.dispositivo);
+          if (jaAponta) return;
+
+          const portasDest = (modDest.descricoes || []).map((d, i) => parsePortaModelo(d || `Con ${i + 1}`));
+          const portaLivre = portasDest.find(p => {
+            const valAtual = (dispDest.conexoes[p.nome.toUpperCase()] || '').trim();
+            return !valAtual;
+          });
+
+          if (portaLivre) {
+            dispDest.conexoes[portaLivre.nome.toUpperCase()] = novoItem.dispositivo;
+            enfileirarAcao({
+              acao: 'editar_porta',
+              dispositivo: dispDest.dispositivo,
+              labelSlot: portaLivre.nome,
+              novoValor: novoItem.dispositivo
+            });
+          }
+        });
+      });
+
+      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+      const totalImportado = loteValidadoParaImportar.length;
+      limparImportacao();
+      processarFila();
+      alert(`✔ ${totalImportado} TAG(s) importada(s) e vinculada(s) com sucesso!`);
+    }
+
+    function limparImportacao() {
+      loteValidadoParaImportar = [];
+      document.getElementById('input-arquivo-excel').value = '';
+      document.getElementById('area-preview-import').style.display = 'none';
+      document.getElementById('tabela-preview').innerHTML = '';
+    }
+
+    function atualizarListas() {
+      db.modelos.sort((a, b) => a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true }));
+      const selTemplate = document.getElementById('select-modelo-template');
+      const valTemplate = selTemplate.value;
+      selTemplate.innerHTML = '<option value="">Selecione o Modelo...</option>';
+      db.modelos.forEach(m => {
+        selTemplate.innerHTML += `<option value="${m.modelo}">${m.modelo} (${m.qtd} con.)</option>`;
+      });
+      selTemplate.value = valTemplate;
+    }
+
+    window.addEventListener('online', processarFila);
     window.addEventListener('offline', atualizarStatusUI);
 
-    atualizarStatusUI();
-    if (navigator.onLine && filaPendente.length > 0) {
-      sincronizarFila();
-    } else if (navigator.onLine) {
-      fetch(API_URL)
-        .then(r => r.json())
-        .then(dados => {
-          db = dados;
-          localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
-        });
-    }
+    sincronizarBase();
+    if (navigator.onLine && filaPendente.length > 0) processarFila();
   </script>
 </body>
 </html>
