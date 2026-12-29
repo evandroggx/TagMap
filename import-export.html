@@ -11,55 +11,92 @@
     body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
     .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
     label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
+    p { font-size: 13px; color: #555; margin: 0 0 12px 0; line-height: 1.4; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; }
-    input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; width: 100%; box-sizing: border-box; }
-    .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
+    input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; width: 100%; box-sizing: border-box; }
+    .btn { padding: 11px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
     .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
     .btn-success { background: #198754; color: #fff; }
+    .resumo-base { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
 
-    .tabela-preview-wrapper { max-height: 280px; overflow: auto; border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 10px; }
+    .log-wrapper { max-height: 320px; overflow: auto; border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; white-space: nowrap; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
     th { background: #e9ecef; position: sticky; top: 0; font-weight: bold; }
-    .linha-erro { background: #f8d7da; color: #842029; }
-    .linha-ok { background: #d1e7dd; color: #0f5132; }
+    .log-ok { background: #d1e7dd; color: #0f5132; }
+    .log-warn { background: #fff3cd; color: #664d03; }
+    .log-skip { background: #e2e3e5; color: #41464b; }
+    .log-err { background: #f8d7da; color: #842029; }
   </style>
 </head>
 <body>
 
+  <!-- SEÇÃO 1: EXPORT -->
   <div class="box">
-    <label>📥 1. Baixar Planilha Modelo por Tipo de Equipamento:</label>
-    <p style="font-size:12px; color:#555; margin:0 0 10px 0;">
-      Escolha um modelo cadastrado para gerar um arquivo <strong>.xlsx</strong> já configurado com as colunas de portas exatas e exemplos de preenchimento.
+    <label style="font-size:15px;">📥 EXPORT — Exportar Base Completa</label>
+    <p>
+      Gera uma planilha <strong>.xlsx</strong> separada por modelo (cada modelo em sua aba), contendo os TAGs associados e cada conexão em sua coluna.
     </p>
+
+    <div id="info-resumo-export" class="resumo-base">
+      Carregando resumo da base...
+    </div>
+
+    <label for="formato-export-conexoes" style="font-size:13px;">1 – Exportar conexões:</label>
     <div class="row">
-      <select id="select-modelo-template">
-        <option value="">Selecione o Modelo...</option>
+      <select id="formato-export-conexoes">
+        <option value="TAG_PORTA">1 – TAG:PORTA (Ideal para reimport)</option>
+        <option value="SO_TAG">2 – TAG</option>
       </select>
     </div>
-    <div class="row" style="margin-bottom:0;">
-      <button class="btn" style="flex:1;" onclick="baixarPlanilhaModelo(false)">Baixar Modelo Vazio</button>
-      <button class="btn btn-sec" style="flex:1;" onclick="baixarPlanilhaModelo(true)">Exportar Existentes</button>
-    </div>
+
+    <button type="button" class="btn btn-success" style="width:100%;" onclick="exportarBasePorModelo()">
+      📥 Exportar Base (.xlsx)
+    </button>
   </div>
 
+  <!-- SEÇÃO 2: IMPORT -->
   <div class="box" style="margin-bottom:0;">
-    <label>📤 2. Importar Planilha (.xlsx / .csv):</label>
-    <p style="font-size:12px; color:#555; margin:0 0 10px 0;">
-      Selecione o arquivo preenchido para validar e cadastrar várias TAGs de uma vez com vínculo bidirecional automático.
+    <label style="font-size:15px;">📤 IMPORT — Importar Planilha (.xlsx)</label>
+    <p>
+      Com o vínculo bidirecional ativado, as portas devem estar escritas no formato <strong>TAG:PORTA</strong> (ex.: <code>0001.PIT.1500:FF</code>).
     </p>
+
+    <label for="regra-tag-existente" style="font-size:13px;">1 – TAG EXISTENTE:</label>
     <div class="row">
-      <input type="file" id="input-arquivo-excel" accept=".xlsx, .xls, .csv" onchange="processarArquivoExcel(event)" />
+      <select id="regra-tag-existente" onchange="reprocessarArquivoAtual()">
+        <option value="ATUALIZAR">1 – Atualizar</option>
+        <option value="IGNORAR">2 – Ignorar</option>
+      </select>
     </div>
 
-    <div id="area-preview-import" style="display:none;">
-      <div id="resumo-validacao" style="font-size:13px; font-weight:bold; margin-top:8px;"></div>
-      <div class="tabela-preview-wrapper">
-        <table id="tabela-preview"></table>
+    <label for="regra-vinculo-bidirecional" style="font-size:13px;">2 – VÍNCULO BIDIRECIONAL:</label>
+    <div class="row">
+      <select id="regra-vinculo-bidirecional" onchange="reprocessarArquivoAtual()">
+        <option value="ATIVADO">1 – Ativado</option>
+        <option value="DESATIVADO">2 – Desativado</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <input type="file" id="input-arquivo-excel" accept=".xlsx, .xls" onchange="lerArquivoExcel(event)" />
+    </div>
+
+    <div id="area-resultado-import" style="display:none;">
+      <div id="resumo-import-stats" class="resumo-base" style="margin-top:10px; margin-bottom:8px;"></div>
+
+      <label style="font-size:13px; margin-top:8px;">📋 Log Detalhado por TAG:</label>
+      <div class="log-wrapper">
+        <table id="tabela-log-import"></table>
       </div>
+
       <div class="row" style="margin-top:12px; margin-bottom:0;">
-        <button class="btn btn-success" style="flex:2;" id="btn-confirmar-import" onclick="confirmarImportacaoLote()">Confirmar Importação</button>
-        <button class="btn btn-sec" style="flex:1;" onclick="limparImportacao()">Limpar</button>
+        <button type="button" class="btn btn-success" style="flex:2;" id="btn-confirmar-import" onclick="confirmarGravacaoLote()">
+          ✔ Confirmar e Gravar na Base
+        </button>
+        <button type="button" class="btn btn-sec" style="flex:1;" onclick="limparImportacao()">
+          Limpar
+        </button>
       </div>
     </div>
   </div>
@@ -73,7 +110,8 @@
       window.location.href = 'index.html';
     }
 
-    let loteValidadoParaImportar = [];
+    let workbookEmMemoria = null;
+    let registrosFinaisParaGravar = [];
 
     function atualizarStatusUI() {
       const barra = document.getElementById('barra-status');
@@ -151,7 +189,7 @@
 
     function sincronizarBase() {
       atualizarStatusUI();
-      if (db.modelos.length > 0) atualizarListas();
+      atualizarResumoExport();
 
       if (navigator.onLine && filaPendente.length === 0) {
         fetch(API_URL)
@@ -172,7 +210,7 @@
               localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
             }
 
-            atualizarListas();
+            atualizarResumoExport();
             atualizarStatusUI();
           });
       }
@@ -186,6 +224,18 @@
       localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
     }
 
+    function atualizarResumoExport() {
+      const box = document.getElementById('info-resumo-export');
+      if (!box) return;
+      const qtdMod = (db.modelos || []).length;
+      const qtdTags = (db.dispositivos || []).length;
+      box.innerHTML = `
+        <strong>Unidade:</strong> ${BASE_ATIVA ? BASE_ATIVA.nome : '-'}<br>
+        <strong>Abas que serão geradas:</strong> ${qtdMod} modelo(s)<br>
+        <strong>Total de TAGs na base:</strong> ${qtdTags} equipamento(s)
+      `;
+    }
+
     function parsePortaModelo(textoBruto) {
       const partes = String(textoBruto || '').split(':');
       const nome = partes[0].trim();
@@ -194,45 +244,96 @@
       return { nome, isSuperior: (dir === 'IN' || dir === 'SUP' || dir === 'UP'), tipoCabo };
     }
 
-    function baixarPlanilhaModelo(incluirExistentes) {
-      if (typeof XLSX === 'undefined') {
-        return alert("A biblioteca Excel (xlsx.full.min.js) não foi carregada. Verifique se o arquivo está na pasta do projeto.");
+    function gerarNomeAbaExcel(nomeModelo, abasUsadasSet) {
+      let limpo = String(nomeModelo || 'Modelo').replace(/[\[\]\*\/\\\?\:]/g, '_').trim();
+      if (!limpo) limpo = 'Modelo';
+      let base = limpo.substring(0, 31);
+      let candidato = base;
+      let contador = 2;
+
+      while (abasUsadasSet.has(candidato.toUpperCase())) {
+        const sufixo = `_${contador}`;
+        candidato = base.substring(0, 31 - sufixo.length) + sufixo;
+        contador++;
       }
-
-      const modNome = document.getElementById('select-modelo-template').value;
-      if (!modNome) return alert("Selecione primeiro um Modelo na lista.");
-
-      const mod = db.modelos.find(m => m.modelo === modNome);
-      if (!mod) return;
-
-      const portas = (mod.descricoes || []).map((desc, idx) => parsePortaModelo(desc || `Con ${idx + 1}`).nome);
-      const cabecalhos = ['TAG', 'MODELO', 'LOCAL', 'DESC 1', 'DESC 2', 'DESC 3', 'DESC 4', 'DESC 5', ...portas];
-      const linhas = [cabecalhos];
-
-      if (incluirExistentes) {
-        const existentes = db.dispositivos.filter(d => d.modelo.trim().toUpperCase() === mod.modelo.trim().toUpperCase());
-        existentes.forEach(disp => {
-          const d = disp.descricoes || [];
-          const valoresPortas = portas.map(p => (disp.conexoes && disp.conexoes[p.toUpperCase()]) ? disp.conexoes[p.toUpperCase()] : '');
-          linhas.push([disp.dispositivo, disp.modelo, disp.local, d[0] || '', d[1] || '', d[2] || '', d[3] || '', d[4] || '', ...valoresPortas]);
-        });
-      } else {
-        const exemploPortas = portas.map(() => '');
-        linhas.push(['EXEMPLO-01', mod.modelo, 'LOCAL-01', 'Descrição opcional 1', '', '', '', '', ...exemploPortas]);
-      }
-
-      const ws = XLSX.utils.aoa_to_sheet(linhas);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'TAGs');
-      const sufixo = incluirExistentes ? 'Exportados' : 'Modelo';
-      XLSX.writeFile(wb, `TAGs_${mod.modelo}_${sufixo}.xlsx`);
+      abasUsadasSet.add(candidato.toUpperCase());
+      return candidato;
     }
 
-    function processarArquivoExcel(event) {
+    function exportarBasePorModelo() {
       if (typeof XLSX === 'undefined') {
         return alert("A biblioteca Excel (xlsx.full.min.js) não foi carregada.");
       }
 
+      const modelosOrdenados = (db.modelos || [])
+        .slice()
+        .sort((a, b) => a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true }));
+
+      if (modelosOrdenados.length === 0) {
+        return alert("Nenhum modelo cadastrado na base para exportar.");
+      }
+
+      const formatoCon = document.getElementById('formato-export-conexoes').value;
+      const dispositivosOrdenados = (db.dispositivos || [])
+        .slice()
+        .sort((a, b) => a.dispositivo.localeCompare(b.dispositivo, 'pt-BR', { numeric: true }));
+
+      const wb = XLSX.utils.book_new();
+      const abasUsadasSet = new Set();
+
+      modelosOrdenados.forEach(mod => {
+        const portas = (mod.descricoes || []).map((desc, idx) => parsePortaModelo(desc || `Con ${idx + 1}`).nome);
+        const cabecalho = ['TAG', 'LOCAL', 'DESC 1', 'DESC 2', 'DESC 3', 'DESC 4', 'DESC 5', ...portas];
+        const linhasAba = [cabecalho];
+
+        const tagsDoModelo = dispositivosOrdenados.filter(
+          d => d.modelo.trim().toUpperCase() === mod.modelo.trim().toUpperCase()
+        );
+
+        tagsDoModelo.forEach(disp => {
+          const descs = disp.descricoes || [];
+          const valoresPortas = portas.map(p => {
+            const chave = p.toUpperCase();
+            const tagDestino = (disp.conexoes && disp.conexoes[chave]) ? disp.conexoes[chave].trim() : '';
+            if (!tagDestino) return '';
+
+            if (formatoCon === 'TAG_PORTA') {
+              const objDest = dispositivosOrdenados.find(x => x.dispositivo.trim().toUpperCase() === tagDestino.toUpperCase());
+              if (objDest && objDest.conexoes) {
+                const portaNoDestino = Object.keys(objDest.conexoes).find(
+                  k => (objDest.conexoes[k] || '').trim().toUpperCase() === disp.dispositivo.trim().toUpperCase()
+                );
+                if (portaNoDestino) return `${tagDestino}:${portaNoDestino}`;
+              }
+            }
+            return tagDestino;
+          });
+
+          linhasAba.push([
+            disp.dispositivo,
+            disp.local || '',
+            descs[0] || '',
+            descs[1] || '',
+            descs[2] || '',
+            descs[3] || '',
+            descs[4] || '',
+            ...valoresPortas
+          ]);
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(linhasAba);
+        const nomeAba = gerarNomeAbaExcel(mod.modelo, abasUsadasSet);
+        XLSX.utils.book_append_sheet(wb, ws, nomeAba);
+      });
+
+      const nomeUnidadeLimpo = (BASE_ATIVA ? BASE_ATIVA.nome : 'TagMap').replace(/[^a-zA-Z0-9_-]/g, '_');
+      XLSX.writeFile(wb, `TagMap_${nomeUnidadeLimpo}_BaseCompleta.xlsx`);
+    }
+
+    function lerArquivoExcel(event) {
+      if (typeof XLSX === 'undefined') {
+        return alert("A biblioteca Excel (xlsx.full.min.js) não foi carregada.");
+      }
       const file = event.target.files[0];
       if (!file) return;
 
@@ -240,11 +341,8 @@
       reader.onload = function (e) {
         try {
           const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const sheet = workbook.Sheets[workbook.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-
-          validarLinhasExcel(rows);
+          workbookEmMemoria = XLSX.read(data, { type: 'array' });
+          reprocessarArquivoAtual();
         } catch (err) {
           alert("Erro ao ler o arquivo Excel: " + err.message);
         }
@@ -252,183 +350,281 @@
       reader.readAsArrayBuffer(file);
     }
 
-    function validarLinhasExcel(rows) {
-      loteValidadoParaImportar = [];
-      const areaPreview = document.getElementById('area-preview-import');
-      const tabela = document.getElementById('tabela-preview');
-      const resumo = document.getElementById('resumo-validacao');
-      const btnConfirmar = document.getElementById('btn-confirmar-import');
+    function encontrarModeloPorAba(nomeAba) {
+      const limpoAba = String(nomeAba || '').trim().toUpperCase();
+      let exato = (db.modelos || []).find(m => m.modelo.trim().toUpperCase() === limpoAba);
+      if (exato) return exato;
 
-      if (!rows || rows.length === 0) {
-        alert("A planilha selecionada está vazia.");
-        return;
-      }
+      return (db.modelos || []).find(m => {
+        const modSanitizado = m.modelo.replace(/[\[\]\*\/\\\?\:]/g, '_').trim().toUpperCase().substring(0, 31);
+        return modSanitizado === limpoAba;
+      });
+    }
 
-      const tagsExistentesSet = new Set(db.dispositivos.map(d => d.dispositivo.trim().toUpperCase()));
-      const tagsNoProprioArquivoSet = new Set();
+    function reprocessarArquivoAtual() {
+      if (!workbookEmMemoria) return;
 
-      let qtdValidas = 0;
+      const regraExistente = document.getElementById('regra-tag-existente').value;
+      const vinculoAtivado = document.getElementById('regra-vinculo-bidirecional').value === 'ATIVADO';
+      const mapaSimulado = new Map();
+
+      (db.dispositivos || []).forEach(d => {
+        mapaSimulado.set(d.dispositivo.trim().toUpperCase(), {
+          dispositivo: d.dispositivo.trim().toUpperCase(),
+          modelo: d.modelo,
+          local: d.local || '',
+          descricoes: [...(d.descricoes || ['', '', '', '', ''])],
+          conexoes: { ...(d.conexoes || {}) },
+          jaExistiaNaBase: true,
+          modificado: false
+        });
+      });
+
+      const logs = [];
+      const pendenciasBidirecionais = [];
+      let qtdNovos = 0;
+      let qtdAtualizados = 0;
+      let qtdIgnorados = 0;
       let qtdErros = 0;
 
-      let htmlTabela = `
+      // PASSO 1: Ler todas as abas e processar criação/atualização das TAGs
+      workbookEmMemoria.SheetNames.forEach(nomeAba => {
+        const sheet = workbookEmMemoria.Sheets[nomeAba];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+        if (!rows || rows.length === 0) return;
+
+        const modDaAba = encontrarModeloPorAba(nomeAba);
+
+        rows.forEach((row) => {
+          const norm = {};
+          Object.keys(row).forEach(k => { norm[k.trim().toUpperCase()] = String(row[k] || '').trim(); });
+
+          const tag = (norm['TAG'] || norm['DISPOSITIVO'] || '').toUpperCase();
+          if (!tag) return;
+
+          const modColuna = norm['MODELO'] ? encontrarModeloPorAba(norm['MODELO']) : null;
+          const modObj = modColuna || modDaAba;
+
+          if (!modObj) {
+            qtdErros++;
+            logs.push({
+              classe: 'log-err',
+              tag,
+              aba: nomeAba,
+              status: '❌ Erro',
+              detalhe: `Modelo da aba "${nomeAba}" não encontrado no sistema.`
+            });
+            return;
+          }
+
+          const existente = mapaSimulado.get(tag);
+          if (existente && existente.jaExistiaNaBase && regraExistente === 'IGNORAR') {
+            qtdIgnorados++;
+            logs.push({
+              classe: 'log-skip',
+              tag,
+              aba: modObj.modelo,
+              status: '⏭️ Ignorada',
+              detalhe: 'TAG já existe na base (regra: Ignorar).'
+            });
+            return;
+          }
+
+          const local = (norm['LOCAL'] || '').toUpperCase();
+          const descricoes = [
+            norm['DESC 1'] || '',
+            norm['DESC 2'] || '',
+            norm['DESC 3'] || '',
+            norm['DESC 4'] || '',
+            norm['DESC 5'] || ''
+          ];
+
+          const portasModelo = (modObj.descricoes || []).map((d, i) => parsePortaModelo(d || `Con ${i + 1}`));
+          const novasConexoes = {};
+          const eventosTag = [];
+
+          portasModelo.forEach(p => {
+            const chavePortaOrigem = p.nome.toUpperCase();
+            const valorCelula = (norm[chavePortaOrigem] || '').toUpperCase();
+            if (!valorCelula) return;
+
+            const idxDoisPontos = valorCelula.indexOf(':');
+            const tagDest = idxDoisPontos > 0 ? valorCelula.substring(0, idxDoisPontos).trim() : (idxDoisPontos === 0 ? '' : valorCelula);
+            const portaDest = idxDoisPontos >= 0 ? valorCelula.substring(idxDoisPontos + 1).trim() : '';
+
+            if (vinculoAtivado) {
+              if (idxDoisPontos <= 0 || !tagDest || !portaDest) {
+                eventosTag.push(`❌ Bloqueado (${chavePortaOrigem}): Formato inválido "${valorCelula}". Use TAG:PORTA (não gravado nos dois lados).`);
+                return;
+              }
+
+              novasConexoes[chavePortaOrigem] = tagDest;
+              pendenciasBidirecionais.push({
+                tagOrigem: tag,
+                portaOrigem: chavePortaOrigem,
+                tagDest,
+                portaDest,
+                eventosTag
+              });
+            } else {
+              if (tagDest) {
+                novasConexoes[chavePortaOrigem] = tagDest;
+                eventosTag.push(`ℹ️ Porta ${chavePortaOrigem} → ${tagDest} (vínculo bidirecional desativado).`);
+              }
+            }
+          });
+
+          const isUpdate = !!(existente && existente.jaExistiaNaBase);
+          if (isUpdate) qtdAtualizados++;
+          else qtdNovos++;
+
+          const reg = {
+            dispositivo: tag,
+            modelo: modObj.modelo,
+            local,
+            descricoes,
+            conexoes: novasConexoes,
+            jaExistiaNaBase: isUpdate,
+            modificado: true
+          };
+          mapaSimulado.set(tag, reg);
+
+          logs.push({
+            classe: 'log-ok',
+            tag,
+            aba: modObj.modelo,
+            status: isUpdate ? '🔄 Atualizada' : '✨ Nova TAG',
+            eventosTag
+          });
+        });
+      });
+
+      // PASSO 2: Resolver vínculos bidirecionais quando ATIVADO
+      if (vinculoAtivado) {
+        pendenciasBidirecionais.forEach(pend => {
+          const objOrigem = mapaSimulado.get(pend.tagOrigem);
+          const objDest = mapaSimulado.get(pend.tagDest);
+
+          // Regra 3: Se o TAG destino não existir -> Bloqueia e não grava nos dois lados
+          if (!objDest) {
+            if (objOrigem && objOrigem.conexoes) delete objOrigem.conexoes[pend.portaOrigem];
+            pend.eventosTag.push(`❌ Bloqueado (${pend.portaOrigem}): TAG destino "${pend.tagDest}" não existe (não gravado nos dois lados).`);
+            return;
+          }
+
+          const modDest = (db.modelos || []).find(m => m.modelo.trim().toUpperCase() === objDest.modelo.trim().toUpperCase());
+          const portasValidasDest = modDest
+            ? (modDest.descricoes || []).map((d, i) => parsePortaModelo(d || `Con ${i + 1}`).nome.toUpperCase())
+            : [];
+
+          // Regra 2: Se o TAG destino existir e a porta não existir -> Bloqueia e não grava nos dois lados
+          if (portasValidasDest.length > 0 && !portasValidasDest.includes(pend.portaDest)) {
+            if (objOrigem && objOrigem.conexoes) delete objOrigem.conexoes[pend.portaOrigem];
+            pend.eventosTag.push(`❌ Bloqueado (${pend.portaOrigem}): Porta "${pend.portaDest}" não existe no modelo ${objDest.modelo} de ${pend.tagDest} (não gravado nos dois lados).`);
+            return;
+          }
+
+          const ocupanteAtual = (objDest.conexoes[pend.portaDest] || '').trim().toUpperCase();
+
+          // Regra 1: Se a porta destino estiver ocupada -> Bloqueia e não grava nos dois lados
+          if (!ocupanteAtual || ocupanteAtual === pend.tagOrigem) {
+            objDest.conexoes[pend.portaDest] = pend.tagOrigem;
+            objDest.modificado = true;
+            pend.eventosTag.push(`✔ Vínculo duplo: ${pend.portaOrigem} ↔ ${pend.tagDest}:${pend.portaDest}`);
+          } else {
+            if (objOrigem && objOrigem.conexoes) delete objOrigem.conexoes[pend.portaOrigem];
+            pend.eventosTag.push(`❌ Bloqueado (${pend.portaOrigem}): Porta ${pend.tagDest}:${pend.portaDest} já ocupada por "${ocupanteAtual}" (não gravado nos dois lados).`);
+          }
+        });
+      }
+
+      registrosFinaisParaGravar = Array.from(mapaSimulado.values()).filter(item => item.modificado);
+
+      const resumoBox = document.getElementById('resumo-import-stats');
+      resumoBox.innerHTML = `
+        <strong>Resumo da Leitura:</strong><br>
+        ✨ Novas TAGs: <strong>${qtdNovos}</strong> |
+        🔄 Atualizadas: <strong>${qtdAtualizados}</strong> |
+        ⏭️ Ignoradas: <strong>${qtdIgnorados}</strong> |
+        ❌ Erros: <strong>${qtdErros}</strong>
+      `;
+
+      const tabela = document.getElementById('tabela-log-import');
+      let html = `
         <thead>
           <tr>
             <th>Status</th>
             <th>TAG</th>
             <th>Modelo</th>
-            <th>Local</th>
-            <th>Conexões</th>
+            <th>Ocorrências / Vínculos</th>
           </tr>
         </thead>
         <tbody>`;
 
-      rows.forEach((row) => {
-        const norm = {};
-        Object.keys(row).forEach(k => { norm[k.trim().toUpperCase()] = String(row[k] || '').trim(); });
+      logs.forEach(item => {
+        const textoDetalhes = item.detalhe
+          ? item.detalhe
+          : (item.eventosTag && item.eventosTag.length > 0 ? item.eventosTag.join('<br>') : 'Dados e portas prontos.');
+        const temBloqueio = item.eventosTag && item.eventosTag.some(txt => txt.startsWith('❌'));
+        const classeLinha = (item.classe === 'log-ok' && temBloqueio) ? 'log-warn' : item.classe;
 
-        const tag = (norm['TAG'] || norm['DISPOSITIVO'] || '').toUpperCase();
-        const modelo = (norm['MODELO'] || '').toUpperCase();
-        const local = (norm['LOCAL'] || '').toUpperCase();
-        const descricoes = [
-          norm['DESC 1'] || '',
-          norm['DESC 2'] || '',
-          norm['DESC 3'] || '',
-          norm['DESC 4'] || '',
-          norm['DESC 5'] || ''
-        ];
-
-        if (!tag && !modelo) return;
-
-        let motivoErro = '';
-        const modObj = db.modelos.find(m => m.modelo.trim().toUpperCase() === modelo);
-
-        if (!tag) motivoErro = 'TAG vazia';
-        else if (tagsExistentesSet.has(tag)) motivoErro = 'TAG já existe na base';
-        else if (tagsNoProprioArquivoSet.has(tag)) motivoErro = 'TAG duplicada na planilha';
-        else if (!modelo || !modObj) motivoErro = `Modelo "${modelo}" não cadastrado`;
-
-        const conexoesObj = {};
-        let resumoConexoes = [];
-
-        if (modObj) {
-          const portasModelo = (modObj.descricoes || []).map((d, i) => parsePortaModelo(d || `Con ${i + 1}`));
-          portasModelo.forEach(p => {
-            const chave = p.nome.toUpperCase();
-            const destino = (norm[chave] || '').toUpperCase();
-            if (destino) {
-              conexoesObj[chave] = destino;
-              resumoConexoes.push(`${p.nome}→${destino}`);
-            }
-          });
-        }
-
-        if (motivoErro) {
-          qtdErros++;
-          htmlTabela += `
-            <tr class="linha-erro">
-              <td>❌ ${motivoErro}</td>
-              <td>${tag || '-'}</td>
-              <td>${modelo || '-'}</td>
-              <td>${local || '-'}</td>
-              <td>${resumoConexoes.join(', ')}</td>
-            </tr>`;
-        } else {
-          qtdValidas++;
-          tagsNoProprioArquivoSet.add(tag);
-          loteValidadoParaImportar.push({
-            dispositivo: tag,
-            modelo: modObj.modelo,
-            local,
-            descricoes,
-            conexoes: conexoesObj
-          });
-          htmlTabela += `
-            <tr class="linha-ok">
-              <td>✔ Pronta</td>
-              <td>${tag}</td>
-              <td>${modObj.modelo}</td>
-              <td>${local}</td>
-              <td>${resumoConexoes.join(', ') || 'Nenhuma'}</td>
-            </tr>`;
-        }
+        html += `
+          <tr class="${classeLinha}">
+            <td style="white-space:nowrap; font-weight:bold;">${item.status}</td>
+            <td style="white-space:nowrap; font-weight:bold;">${item.tag}</td>
+            <td style="white-space:nowrap;">${item.aba}</td>
+            <td>${textoDetalhes}</td>
+          </tr>`;
       });
 
-      htmlTabela += '</tbody>';
-      tabela.innerHTML = htmlTabela;
-      resumo.innerText = `Resultado: ${qtdValidas} pronta(s) para importar | ${qtdErros} com erro/ignorada(s).`;
-      btnConfirmar.style.display = qtdValidas > 0 ? 'block' : 'none';
-      areaPreview.style.display = 'block';
+      html += '</tbody>';
+      tabela.innerHTML = html;
+
+      document.getElementById('btn-confirmar-import').style.display = registrosFinaisParaGravar.length > 0 ? 'block' : 'none';
+      document.getElementById('area-resultado-import').style.display = 'block';
     }
 
-    function confirmarImportacaoLote() {
-      if (loteValidadoParaImportar.length === 0) return;
-      if (!confirm(`Confirma a importação de ${loteValidadoParaImportar.length} nova(s) TAG(s)?`)) return;
+    function confirmarGravacaoLote() {
+      if (registrosFinaisParaGravar.length === 0) return;
+      if (!confirm(`Confirma a gravação de ${registrosFinaisParaGravar.length} registro(s) atualizado(s)/criado(s) na planilha?`)) return;
 
-      loteValidadoParaImportar.forEach(novoItem => {
-        db.dispositivos.push(novoItem);
-        enfileirarAcao({
-          acao: 'novo_dispositivo',
-          dispositivo: novoItem.dispositivo,
-          modelo: novoItem.modelo,
-          local: novoItem.local,
-          descricoes: novoItem.descricoes,
-          conexoes: novoItem.conexoes
-        });
-
-        Object.keys(novoItem.conexoes).forEach(portaOrigem => {
-          const destino = novoItem.conexoes[portaOrigem];
-          const dispDest = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === destino);
-          if (!dispDest) return;
-
-          const modDest = db.modelos.find(m => m.modelo.trim().toUpperCase() === dispDest.modelo.trim().toUpperCase());
-          if (!modDest) return;
-
-          if (!dispDest.conexoes) dispDest.conexoes = {};
-
-          const jaAponta = Object.values(dispDest.conexoes).some(v => String(v).trim().toUpperCase() === novoItem.dispositivo);
-          if (jaAponta) return;
-
-          const portasDest = (modDest.descricoes || []).map((d, i) => parsePortaModelo(d || `Con ${i + 1}`));
-          const portaLivre = portasDest.find(p => {
-            const valAtual = (dispDest.conexoes[p.nome.toUpperCase()] || '').trim();
-            return !valAtual;
-          });
-
-          if (portaLivre) {
-            dispDest.conexoes[portaLivre.nome.toUpperCase()] = novoItem.dispositivo;
-            enfileirarAcao({
-              acao: 'editar_porta',
-              dispositivo: dispDest.dispositivo,
-              labelSlot: portaLivre.nome,
-              novoValor: novoItem.dispositivo
-            });
-          }
-        });
+      registrosFinaisParaGravar.forEach(reg => {
+        const idxExistente = db.dispositivos.findIndex(d => d.dispositivo.trim().toUpperCase() === reg.dispositivo);
+        const objLimpo = {
+          dispositivo: reg.dispositivo,
+          modelo: reg.modelo,
+          local: reg.local,
+          descricoes: reg.descricoes,
+          conexoes: reg.conexoes
+        };
+        if (idxExistente >= 0) db.dispositivos[idxExistente] = objLimpo;
+        else db.dispositivos.push(objLimpo);
       });
 
       localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
-      const totalImportado = loteValidadoParaImportar.length;
-      limparImportacao();
+
+      enfileirarAcao({
+        acao: 'importar_lote',
+        registros: registrosFinaisParaGravar.map(r => ({
+          dispositivo: r.dispositivo,
+          modelo: r.modelo,
+          local: r.local,
+          descricoes: r.descricoes,
+          conexoes: r.conexoes
+        }))
+      });
+
+      alert(`✔ ${registrosFinaisParaGravar.length} registro(s) enviado(s) para a planilha! O log permanece na tela para conferência.`);
+      document.getElementById('btn-confirmar-import').style.display = 'none';
       processarFila();
-      alert(`✔ ${totalImportado} TAG(s) importada(s) e vinculada(s) com sucesso!`);
     }
 
     function limparImportacao() {
-      loteValidadoParaImportar = [];
+      workbookEmMemoria = null;
+      registrosFinaisParaGravar = [];
       document.getElementById('input-arquivo-excel').value = '';
-      document.getElementById('area-preview-import').style.display = 'none';
-      document.getElementById('tabela-preview').innerHTML = '';
-    }
-
-    function atualizarListas() {
-      db.modelos.sort((a, b) => a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true }));
-      const selTemplate = document.getElementById('select-modelo-template');
-      const valTemplate = selTemplate.value;
-      selTemplate.innerHTML = '<option value="">Selecione o Modelo...</option>';
-      db.modelos.forEach(m => {
-        selTemplate.innerHTML += `<option value="${m.modelo}">${m.modelo} (${m.qtd} con.)</option>`;
-      });
-      selTemplate.value = valTemplate;
+      document.getElementById('area-resultado-import').style.display = 'none';
+      document.getElementById('tabela-log-import').innerHTML = '';
     }
 
     window.addEventListener('online', processarFila);
