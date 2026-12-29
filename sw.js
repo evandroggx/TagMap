@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tagmap-v2.02';
+const CACHE_NAME = 'tagmap-v2.03';
 const ASSETS = [
   './',
   './config.js',
