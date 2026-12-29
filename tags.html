@@ -380,7 +380,10 @@
       }
 
       localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
-      window.location.href = `index.html?tag=${encodeURIComponent(dispositivo)}`;
+      cancelarEdicaoDisp();
+      atualizarListas();
+      processarFila();
+      alert("✔ TAG salva com sucesso!");
     }
 
     function vincularDestinoBidirecional(nomeDestino, nomeOrigem, portaOrigem = '', tipoCaboOrigem = '') {
