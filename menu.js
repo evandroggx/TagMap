@@ -304,15 +304,53 @@ window.forcarTituloNaBarra = function () {
   }
 };
 
+window.registrarAcessoSessaoTagMap = function () {
+  if (typeof API_URL === 'undefined' || !API_URL || !navigator.onLine) return;
+  if (typeof usuarioLogado === 'undefined' || !usuarioLogado) return;
+
+  const baseId = (typeof BASE_ATIVA !== 'undefined' && BASE_ATIVA) ? BASE_ATIVA.id : '';
+  const chaveSessao = `tagmap_acesso_reg_${usuarioLogado.usuario}_${baseId}`;
+  if (sessionStorage.getItem(chaveSessao)) return;
+
+  sessionStorage.setItem(chaveSessao, '1');
+  fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      acao: 'registrar_acesso',
+      auth: { usuario: usuarioLogado.usuario, senhaHash: usuarioLogado.senhaHash }
+    })
+  }).catch(() => {
+    sessionStorage.removeItem(chaveSessao);
+  });
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   if (typeof window.atualizarStatusUI === 'function') {
     const original = window.atualizarStatusUI;
     window.atualizarStatusUI = function () {
       original();
       forcarTituloNaBarra();
+      registrarAcessoSessaoTagMap();
     };
   }
   forcarTituloNaBarra();
+  setTimeout(registrarAcessoSessaoTagMap, 1200);
+
+  if (typeof window.gerenciarSessao === 'function') {
+    const origSessao = window.gerenciarSessao;
+    window.gerenciarSessao = function () {
+      sessionStorage.clear();
+      origSessao();
+    };
+  }
+  if (typeof window.sairDaConta === 'function') {
+    const origSair = window.sairDaConta;
+    window.sairDaConta = function () {
+      sessionStorage.clear();
+      origSair();
+    };
+  }
 
   // Verificador leve da célula B2 (VersaoBase) a cada 20 segundos
   setInterval(async () => {
