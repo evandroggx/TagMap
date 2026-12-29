@@ -1,5 +1,5 @@
 (function () {
-    // 1. Aplica o tema salvo imediatamente antes de desenhar a tela (evita piscar)
+    // 1. Aplica o tema salvo imediatamente antes de desenhar a tela
     const temaSalvo = localStorage.getItem('tagmap_tema') || 'claro';
     if (temaSalvo === 'escuro') {
       document.documentElement.classList.add('dark-mode');
@@ -9,7 +9,8 @@
     const style = document.createElement('style');
     style.innerHTML = `
       body {
-        padding-top: 56px !important;
+        padding-top: 52px !important;
+        margin-top: 12px !important;
         transition: background-color 0.2s, color 0.2s;
       }
       .barra-topo-fixa {
@@ -108,160 +109,77 @@
       }
   
       /* ESTILOS DO MODO ESCURO QUANDO ATIVADO PELO USUÁRIO */
-      html.dark-mode, html.dark-mode body {
-        background: #121212 !important;
-        color: #e4e6eb !important;
+      html.dark-mode, html.dark-mode body { background: #121212 !important; color: #e4e6eb !important; }
+      html.dark-mode .barra-topo-fixa { background: #1a1a1a !important; border-bottom-color: #333 !important; }
+      html.dark-mode .drawer-sidebar, html.dark-mode .drawer-filtros, html.dark-mode .modal-box { background: #1c1c1e !important; color: #e4e6eb !important; }
+      html.dark-mode .drawer-footer { border-top-color: #333 !important; }
+      html.dark-mode .drawer-item, html.dark-mode .box, html.dark-mode .filtro-grupo, html.dark-mode .rgb-box, html.dark-mode .edit-slot-item, html.dark-mode .slot-card, html.dark-mode .btn-tema-drawer {
+        background: #242426 !important; border-color: #3a3a3c !important; color: #e4e6eb !important;
       }
-      html.dark-mode .barra-topo-fixa {
-        background: #1a1a1a !important;
-        border-bottom-color: #333 !important;
+      html.dark-mode .drawer-item:hover, html.dark-mode .drawer-item:active, html.dark-mode .btn-sec, html.dark-mode .btn-acao-filtro {
+        background: #323236 !important; border-color: #48484a !important; color: #e4e6eb !important;
       }
-      html.dark-mode .drawer-sidebar,
-      html.dark-mode .drawer-filtros,
-      html.dark-mode .modal-box {
-        background: #1c1c1e !important;
-        color: #e4e6eb !important;
-      }
-      html.dark-mode .drawer-footer {
-        border-top-color: #333 !important;
-      }
-      html.dark-mode .drawer-item,
-      html.dark-mode .box,
-      html.dark-mode .filtro-grupo,
-      html.dark-mode .rgb-box,
-      html.dark-mode .edit-slot-item,
-      html.dark-mode .slot-card,
-      html.dark-mode .btn-tema-drawer {
-        background: #242426 !important;
-        border-color: #3a3a3c !important;
-        color: #e4e6eb !important;
-      }
-      html.dark-mode .drawer-item:hover,
-      html.dark-mode .drawer-item:active,
-      html.dark-mode .btn-sec,
-      html.dark-mode .btn-acao-filtro {
-        background: #323236 !important;
-        border-color: #48484a !important;
-        color: #e4e6eb !important;
-      }
-      html.dark-mode .drawer-item.active,
-      html.dark-mode .drawer-subitem.active {
-        background: #0066cc !important;
-        border-color: #0066cc !important;
-        color: #fff !important;
-      }
-      html.dark-mode .drawer-subitem {
-        background: #1c1c1e !important;
-        border-color: #3a3a3c !important;
-        border-left-color: #3399ff !important;
-        color: #e4e6eb !important;
-      }
-      html.dark-mode .info-card {
-        background: #242426 !important;
-        border-color: #3a3a3c !important;
-        color: #e4e6eb !important;
-      }
-      html.dark-mode .info-card p,
-      html.dark-mode .slot-card span,
-      html.dark-mode .hierarquia-titulo,
-      html.dark-mode label,
-      html.dark-mode .modal-box h3,
-      html.dark-mode .modal-box p,
-      html.dark-mode .box p,
-      html.dark-mode .passo-lista {
+      html.dark-mode .drawer-item.active, html.dark-mode .drawer-subitem.active { background: #0066cc !important; border-color: #0066cc !important; color: #fff !important; }
+      html.dark-mode .drawer-subitem { background: #1c1c1e !important; border-color: #3a3a3c !important; border-left-color: #3399ff !important; color: #e4e6eb !important; }
+      html.dark-mode .info-card { background: #242426 !important; border-color: #3a3a3c !important; color: #e4e6eb !important; }
+      html.dark-mode .info-card p, html.dark-mode .slot-card span, html.dark-mode .hierarquia-titulo, html.dark-mode label, html.dark-mode .modal-box h3, html.dark-mode .modal-box p, html.dark-mode .box p, html.dark-mode .passo-lista {
         color: #d1d5db !important;
       }
-      html.dark-mode .hierarquia-titulo {
-        border-bottom-color: #3a3a3c !important;
+      html.dark-mode .hierarquia-titulo { border-bottom-color: #3a3a3c !important; }
+      html.dark-mode input, html.dark-mode select, html.dark-mode .cabo-lista-drawer, html.dark-mode .lista-sugestoes-custom, html.dark-mode .tabela-preview-wrapper {
+        background: #2c2c2e !important; border-color: #48484a !important; color: #ffffff !important;
       }
-      html.dark-mode input,
-      html.dark-mode select,
-      html.dark-mode .cabo-lista-drawer,
-      html.dark-mode .lista-sugestoes-custom,
-      html.dark-mode .tabela-preview-wrapper {
-        background: #2c2c2e !important;
-        border-color: #48484a !important;
-        color: #ffffff !important;
-      }
-      html.dark-mode .sugestao-item {
-        border-bottom-color: #3a3a3c !important;
-      }
-      html.dark-mode .sugestao-item:hover,
-      html.dark-mode .sugestao-item:active {
-        background: #3a3a3c !important;
-      }
-      html.dark-mode .sugestao-item strong,
-      html.dark-mode .box h2 {
-        color: #4da3ff !important;
-      }
-      html.dark-mode .sugestao-item small {
-        color: #b0b3b8 !important;
-      }
-      html.dark-mode #area-mapa,
-      html.dark-mode #rede-container {
-        background: #121212 !important;
-      }
-      html.dark-mode .legenda,
-      html.dark-mode .card-detalhe-tag {
-        background: rgba(30, 30, 32, 0.96) !important;
-        border-color: #48484a !important;
-        color: #e4e6eb !important;
-      }
-      html.dark-mode .card-detalhe-header {
-        border-bottom-color: #3a3a3c !important;
-      }
-      html.dark-mode .card-detalhe-header strong {
-        color: #4da3ff !important;
-      }
-      html.dark-mode th {
-        background: #2c2c2e !important;
-        color: #e4e6eb !important;
-      }
-      html.dark-mode th,
-      html.dark-mode td {
-        border-color: #3a3a3c !important;
-      }
+      html.dark-mode .sugestao-item { border-bottom-color: #3a3a3c !important; }
+      html.dark-mode .sugestao-item:hover, html.dark-mode .sugestao-item:active { background: #3a3a3c !important; }
+      html.dark-mode .sugestao-item strong, html.dark-mode .box h2 { color: #4da3ff !important; }
+      html.dark-mode .sugestao-item small { color: #b0b3b8 !important; }
+      html.dark-mode #area-mapa, html.dark-mode #rede-container { background: #121212 !important; }
+      html.dark-mode .legenda, html.dark-mode .card-detalhe-tag { background: rgba(30, 30, 32, 0.96) !important; border-color: #48484a !important; color: #e4e6eb !important; }
+      html.dark-mode .card-detalhe-header { border-bottom-color: #3a3a3c !important; }
+      html.dark-mode .card-detalhe-header strong { color: #4da3ff !important; }
+      html.dark-mode th { background: #2c2c2e !important; color: #e4e6eb !important; }
+      html.dark-mode th, html.dark-mode td { border-color: #3a3a3c !important; }
     `;
     document.head.appendChild(style);
-  
-    // 3. Injeta a Barra Fixa e a Gaveta Lateral no topo do <body>
-    document.addEventListener('DOMContentLoaded', () => {
-      const pagAtual = window.location.pathname.split('/').pop() || 'index.html';
-      const isTopologia = pagAtual === 'topologia.html';
-      const paginasEdicao = ['tags.html', 'modelos.html', 'cabos.html', 'usuarios.html', 'import-export.html'];
-      const emEdicao = paginasEdicao.includes(pagAtual);
-      const isEscuro = document.documentElement.classList.contains('dark-mode');
-  
-      const botaoDireita = isTopologia
-        ? `<button type="button" class="btn-menu-trigger" onclick="if(typeof abrirMenuFiltros === 'function') abrirMenuFiltros()">⚙️ Filtros</button>`
-        : `<span id="badge-usuario" class="user-badge" onclick="typeof gerenciarSessao === 'function' ? gerenciarSessao() : sairDaConta()">🔒 ...</span>`;
-  
-      const layoutGlobalHTML = `
-        <div class="barra-topo-fixa">
-          <div id="barra-status" class="status-bar" style="background:#e9ecef;">
-            <button type="button" id="btn-abrir-drawer" class="btn-menu-trigger" onclick="abrirMenuLateral()">☰ Menu</button>
-            <span id="texto-rede" style="flex:1; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Carregando...</span>
-            ${botaoDireita}
-          </div>
-        </div>
-  
-        <div id="drawer-overlay" class="drawer-overlay" onclick="fecharMenuLateral()"></div>
-        <aside id="drawer-sidebar" class="drawer-sidebar">
-          <div class="drawer-header">
-            <div>
-              <strong>TagMap</strong>
-              <small id="drawer-nome-base">Unidade</small>
-            </div>
-            <button type="button" class="btn-fechar-drawer" onclick="fecharMenuLateral()">✕</button>
-          </div>
-  
-          <nav class="drawer-nav">
-            ${pagAtual === 'index.html'
-              ? `<button type="button" class="drawer-item active" id="nav-consultar" onclick="navegarMenuLateral('consultar')"><span>🔍</span> <span>Consultar TAGs</span></button>`
-              : `<a href="index.html" class="drawer-item"><span>🔍</span> <span>Consultar TAGs</span></a>`
-            }
 
-            <a href="topologia.html" class="drawer-item ${isTopologia ? 'active' : ''}">
+    // 3. Injeta a Barra Fixa e a Gaveta Lateral no topo do <body>
+  document.addEventListener('DOMContentLoaded', () => {
+    const pagAtual = window.location.pathname.split('/').pop() || 'index.html';
+    const isTopologia = pagAtual === 'topologia.html';
+    const paginasEdicao = ['tags.html', 'modelos.html', 'cabos.html', 'usuarios.html', 'import-export.html'];
+    const emEdicao = paginasEdicao.includes(pagAtual);
+    const isEscuro = document.documentElement.classList.contains('dark-mode');
+
+    const botaoDireita = isTopologia
+      ? `<button type="button" class="btn-menu-trigger" onclick="if(typeof abrirMenuFiltros === 'function') abrirMenuFiltros()">⚙️ Filtros</button>`
+      : `<span id="badge-usuario" class="user-badge" onclick="typeof gerenciarSessao === 'function' ? gerenciarSessao() : sairDaConta()">🔒 ...</span>`;
+
+    const layoutGlobalHTML = `
+      <div class="barra-topo-fixa">
+        <div id="barra-status" class="status-bar" style="background:#e9ecef;">
+          <button type="button" id="btn-abrir-drawer" class="btn-menu-trigger" onclick="abrirMenuLateral()">☰ Menu</button>
+          <span id="texto-rede" style="flex:1; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Carregando...</span>
+          ${botaoDireita}
+        </div>
+      </div>
+
+      <div id="drawer-overlay" class="drawer-overlay" onclick="fecharMenuLateral()"></div>
+      <aside id="drawer-sidebar" class="drawer-sidebar">
+        <div class="drawer-header">
+          <div>
+            <strong>TagMap</strong>
+            <small id="drawer-nome-base">Unidade</small>
+          </div>
+          <button type="button" class="btn-fechar-drawer" onclick="fecharMenuLateral()">✕</button>
+        </div>
+
+        <nav class="drawer-nav">
+          ${pagAtual === 'index.html'
+            ? `<button type="button" class="drawer-item active" id="nav-consultar" onclick="navegarMenuLateral('consultar')"><span>🔍</span> <span>Consultar TAGs</span></button>`
+            : `<a href="index.html" class="drawer-item"><span>🔍</span> <span>Consultar TAGs</span></a>`
+          }
+
+          <a href="topologia.html" class="drawer-item ${isTopologia ? 'active' : ''}">
             <span>🗺️</span> <span>Topologia</span>
           </a>
 
@@ -360,19 +278,105 @@ window.obterTituloTelaAtual = function () {
     return mapaTitulos[pagAtual] || 'TagMap';
   };
   
-  // Atualiza automaticamente o título central da barra sempre que a página ou aba mudar
-  document.addEventListener('DOMContentLoaded', () => {
-    setInterval(() => {
-      const txtRede = document.getElementById('texto-rede');
-      if (!txtRede) return;
+  window.atualizarStatusUI = function () {
+    const barra = document.getElementById('barra-status');
+    const txtRede = document.getElementById('texto-rede');
+    const badgeUser = document.getElementById('badge-usuario');
+    const btnDrawer = document.getElementById('btn-abrir-drawer');
+    if (!barra) return;
   
-      if (!navigator.onLine) {
-        const pend = (typeof filaPendente !== 'undefined') ? filaPendente.length : 0;
-        txtRede.innerText = `Offline (${pend} pend.)`;
-      } else if (typeof filaPendente !== 'undefined' && filaPendente.length > 0) {
-        txtRede.innerText = `Sincronizando (${filaPendente.length})...`;
-      } else {
-        txtRede.innerText = obterTituloTelaAtual();
+    const base = (typeof BASE_ATIVA !== 'undefined') ? BASE_ATIVA : null;
+    const user = (typeof usuarioLogado !== 'undefined') ? usuarioLogado : null;
+    const fila = (typeof filaPendente !== 'undefined') ? filaPendente : [];
+    const dadosDb = (typeof db !== 'undefined') ? db : null;
+  
+    if (!base) {
+      barra.style.background = '#6c757d';
+      barra.style.color = '#fff';
+      txtRede.innerText = 'Nenhuma base conectada';
+      if (badgeUser) badgeUser.innerText = '🔒 Aguardando URL';
+      if (btnDrawer) btnDrawer.style.display = 'none';
+      return;
+    }
+  
+    if (!navigator.onLine) {
+      barra.style.background = '#dc3545';
+      barra.style.color = '#fff';
+      txtRede.innerText = `Offline (${fila.length} pend.)`;
+    } else if (fila.length > 0) {
+      barra.style.background = '#ffc107';
+      barra.style.color = '#000';
+      txtRede.innerText = `Sincronizando (${fila.length})...`;
+    } else {
+      barra.style.background = '#198754';
+      barra.style.color = '#fff';
+      const titulo = obterTituloTelaAtual();
+      const ver = (dadosDb && dadosDb.versaoBase) ? ` • v${dadosDb.versaoBase}` : '';
+      txtRede.innerText = `${titulo}${ver}`;
+    }
+  
+    if (user) {
+      if (badgeUser) badgeUser.innerText = `👤 ${user.nome}`;
+      if (btnDrawer) btnDrawer.style.display = 'inline-block';
+      const drawerBase = document.getElementById('drawer-nome-base');
+      if (drawerBase) drawerBase.innerText = base.nome;
+  
+      const temEdicao = !!(user.editaTags || user.editaModelos || user.editaCabos || user.adminUsuarios || user.importExport);
+      const navEd = document.getElementById('nav-edicao');
+      if (navEd) navEd.style.display = temEdicao ? 'flex' : 'none';
+  
+      const btnAtalhoTag = document.getElementById('btn-atalho-editar-tag');
+      if (btnAtalhoTag) btnAtalhoTag.style.display = user.editaTags ? 'inline-block' : 'none';
+  
+      const bTags = document.getElementById('menu-btn-tags');
+      const bMod = document.getElementById('menu-btn-modelos');
+      const bCab = document.getElementById('menu-btn-cabos');
+      const bUsr = document.getElementById('menu-btn-usuarios');
+      const bImp = document.getElementById('menu-btn-import');
+      if (bTags) bTags.style.display = user.editaTags ? 'flex' : 'none';
+      if (bMod) bMod.style.display = user.editaModelos ? 'flex' : 'none';
+      if (bCab) bCab.style.display = user.editaCabos ? 'flex' : 'none';
+      if (bUsr) bUsr.style.display = user.adminUsuarios ? 'flex' : 'none';
+      if (bImp) bImp.style.display = user.importExport ? 'flex' : 'none';
+  
+      const pNome = document.getElementById('perfil-nome');
+      if (pNome) {
+        pNome.innerText = user.nome;
+        document.getElementById('perfil-base').innerText = base.nome;
+        document.getElementById('perfil-login').innerText = user.usuario;
+        const niveis = ['Consulta'];
+        if (user.editaTags) niveis.push('TAGs');
+        if (user.editaModelos) niveis.push('Modelos');
+        if (user.editaCabos) niveis.push('Cabos');
+        if (user.adminUsuarios) niveis.push('Usuários');
+        if (user.importExport) niveis.push('Excel');
+        document.getElementById('perfil-nivel').innerText = niveis.join(' • ');
       }
-    }, 300);
+    } else {
+      if (badgeUser) badgeUser.innerText = `🔒 ${base.nome}`;
+      if (btnDrawer) btnDrawer.style.display = 'none';
+    }
+  };
+  
+  // Verificador leve da célula B2 (VersaoBase) a cada 20 segundos
+  document.addEventListener('DOMContentLoaded', () => {
+    setInterval(async () => {
+      if (typeof API_URL === 'undefined' || !API_URL || !navigator.onLine) return;
+      if (typeof filaPendente !== 'undefined' && filaPendente.length > 0) return;
+      if (typeof db === 'undefined' || !db) return;
+  
+      try {
+        const separador = API_URL.includes('?') ? '&' : '?';
+        const resp = await fetch(`${API_URL}${separador}acao=versao`);
+        const info = await resp.json();
+  
+        if (info && info.versaoBase && Number(info.versaoBase) > Number(db.versaoBase || 0)) {
+          if (typeof carregarBanco === 'function') carregarBanco();
+          else if (typeof sincronizarBase === 'function') sincronizarBase();
+          else if (typeof iniciar === 'function') iniciar();
+        }
+      } catch (e) {
+        // Ignora oscilação momentânea de rede em segundo plano
+      }
+    }, 20000);
   });

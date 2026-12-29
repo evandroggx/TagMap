@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tagmap-v2.01';
+const CACHE_NAME = 'tagmap-v2.02';
 const ASSETS = [
   './',
   './config.js',
@@ -33,7 +33,7 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.url.includes('https://google.com') || e.request.method !== 'GET') {
+  if (e.request.url.includes('script.google.com') || e.request.method !== 'GET') {
     return;
   }
 
@@ -46,6 +46,9 @@ self.addEventListener('fetch', (e) => {
         });
         return networkResponse;
       })
-      .catch(() => caches.match(e.request))
+      .catch(async () => {
+        const cached = await caches.match(e.request);
+        return cached || Response.error();
+      })
   );
 });
