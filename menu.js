@@ -1,4 +1,19 @@
 (function () {
+    // 0. Garante o ícone (favicon e Apple Touch Icon) em todas as páginas
+    if (!document.querySelector('link[rel="icon"]')) {
+      const linkIcon = document.createElement('link');
+      linkIcon.rel = 'icon';
+      linkIcon.type = 'image/png';
+      linkIcon.href = 'icone-512.png';
+      document.head.appendChild(linkIcon);
+    }
+    if (!document.querySelector('link[rel="apple-touch-icon"]')) {
+      const linkApple = document.createElement('link');
+      linkApple.rel = 'apple-touch-icon';
+      linkApple.href = 'icone-512.png';
+      document.head.appendChild(linkApple);
+    }
+    
     // 1. Aplica o tema salvo imediatamente antes de desenhar a tela
     const temaSalvo = localStorage.getItem('tagmap_tema') || 'claro';
     if (temaSalvo === 'escuro') {
