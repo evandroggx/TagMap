@@ -346,7 +346,6 @@
       const modAtual = db.modelos.find(m => m.modelo.trim().toUpperCase() === modelo.trim().toUpperCase());
       const descricoesModAtual = modAtual ? modAtual.descricoes : [];
 
-      // Mapeia a direção escolhida nos botões de cada porta
       const mapaDirecoesForm = {};
       document.querySelectorAll('.btn-dir-porta').forEach(btn => {
         mapaDirecoesForm[btn.dataset.label.trim().toUpperCase()] = btn.dataset.dir;
@@ -356,6 +355,7 @@
       const dispAntigo = nomeOriginal ? db.dispositivos.find(d => d.dispositivo === nomeOriginal) : null;
       const conexoesFinais = dispAntigo && dispAntigo.conexoes ? { ...dispAntigo.conexoes } : {};
       const direcoesFinais = dispAntigo && dispAntigo.direcoes ? { ...dispAntigo.direcoes } : {};
+      const portasDestFinais = dispAntigo && dispAntigo.portasDestino ? { ...dispAntigo.portasDestino } : {};
       const acoesDePortaParaEnviar = [];
       let houveCancelamentoOuBloqueio = false;
 
@@ -368,46 +368,68 @@
         const dirPadraoMod = infoModPorta.isSuperior ? 'IN' : 'OUT';
 
         const dirEscolhida = mapaDirecoesForm[chavePorta] || dirPadraoMod;
-        const dirParaSalvar = (dirEscolhida !== dirPadraoMod) ? dirEscolhida : '';
-
         const dirAntigaSalva = (dispAntigo && dispAntigo.direcoes && dispAntigo.direcoes[chavePorta])
           ? dispAntigo.direcoes[chavePorta].toUpperCase()
-          : '';
+          : dirPadraoMod;
 
         const valorAntigo = (dispAntigo && dispAntigo.conexoes && dispAntigo.conexoes[chavePorta])
           ? dispAntigo.conexoes[chavePorta].trim().toUpperCase()
           : '';
+        const portaDestAntiga = (dispAntigo && dispAntigo.portasDestino && dispAntigo.portasDestino[chavePorta])
+          ? dispAntigo.portasDestino[chavePorta].trim().toUpperCase()
+          : '';
         const valorNovo = inp.value.trim().toUpperCase();
 
-        if (valorAntigo === valorNovo && dirAntigaSalva === dirParaSalvar) continue;
+        if (valorAntigo === valorNovo && dirAntigaSalva === dirEscolhida) continue;
 
         if (!valorNovo) {
           delete conexoesFinais[chavePorta];
           delete direcoesFinais[chavePorta];
+          delete portasDestFinais[chavePorta];
           if (dispAntigo) {
-            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: labelPorta, novoValor: '', direcao: '' });
-            if (valorAntigo) desvincularDestinoBidirecional(valorAntigo, dispositivo);
+            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: labelPorta, novoValor: '', direcao: '', portaDestino: '' });
+            if (valorAntigo) desvincularDestinoBidirecional(valorAntigo, dispositivo, portaDestAntiga);
           }
           continue;
         }
 
-        if (dirParaSalvar) direcoesFinais[chavePorta] = dirParaSalvar;
-        else delete direcoesFinais[chavePorta];
+        direcoesFinais[chavePorta] = dirEscolhida;
 
-        if (valorAntigo === valorNovo && dirAntigaSalva !== dirParaSalvar) {
+        // Se só mudou a direção (mesmo destino já conectado)
+        if (valorAntigo === valorNovo && dirAntigaSalva !== dirEscolhida) {
           if (dispAntigo) {
-            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: labelPorta, novoValor: valorNovo, direcao: dirParaSalvar });
+            acoesDePortaParaEnviar.push({
+              acao: 'editar_porta',
+              dispositivo,
+              labelSlot: labelPorta,
+              novoValor: valorNovo,
+              direcao: dirEscolhida,
+              portaDestino: portaDestAntiga
+            });
           }
           continue;
         }
 
-        const resultadoVinculo = await vincularDestinoBidirecional(valorNovo, dispositivo, labelPorta, infoModPorta.tipoCabo);
+        const resultadoVinculo = await vincularDestinoBidirecional(valorNovo, dispositivo, labelPorta, infoModPorta.tipoCabo, dirEscolhida);
 
         if (resultadoVinculo.sucesso) {
           conexoesFinais[chavePorta] = valorNovo;
+          if (resultadoVinculo.portaDestinoEscolhida) {
+            portasDestFinais[chavePorta] = resultadoVinculo.portaDestinoEscolhida;
+          } else {
+            delete portasDestFinais[chavePorta];
+          }
+
           if (dispAntigo) {
-            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: labelPorta, novoValor: valorNovo, direcao: dirParaSalvar });
-            if (valorAntigo) desvincularDestinoBidirecional(valorAntigo, dispositivo);
+            acoesDePortaParaEnviar.push({
+              acao: 'editar_porta',
+              dispositivo,
+              labelSlot: labelPorta,
+              novoValor: valorNovo,
+              direcao: dirEscolhida,
+              portaDestino: resultadoVinculo.portaDestinoEscolhida || ''
+            });
+            if (valorAntigo) desvincularDestinoBidirecional(valorAntigo, dispositivo, portaDestAntiga);
           }
           if (resultadoVinculo.acaoDestino) acoesDePortaParaEnviar.push(resultadoVinculo.acaoDestino);
         } else {
@@ -425,12 +447,14 @@
 
         Object.keys(dispAntigo.conexoes).forEach(chaveAntiga => {
           const destinoAntigo = (dispAntigo.conexoes[chaveAntiga] || '').trim().toUpperCase();
+          const portaDestAntiga = (dispAntigo.portasDestino && dispAntigo.portasDestino[chaveAntiga]) || '';
           if (!portasValidasNovoMod.has(chaveAntiga)) {
             delete conexoesFinais[chaveAntiga];
             delete direcoesFinais[chaveAntiga];
-            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: chaveAntiga, novoValor: '', direcao: '' });
+            delete portasDestFinais[chaveAntiga];
+            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: chaveAntiga, novoValor: '', direcao: '', portaDestino: '' });
             if (destinoAntigo) {
-              desvincularDestinoBidirecional(destinoAntigo, dispositivo);
+              desvincularDestinoBidirecional(destinoAntigo, dispositivo, portaDestAntiga);
             }
           }
         });
@@ -448,9 +472,21 @@
         dispAntigo.descricoes = descricoes;
         dispAntigo.conexoes = conexoesFinais;
         dispAntigo.direcoes = direcoesFinais;
+        dispAntigo.portasDestino = portasDestFinais;
       } else {
-        db.dispositivos.push({ dispositivo, modelo, local, descricoes, conexoes: conexoesFinais, direcoes: direcoesFinais });
-        enfileirarAcao({ acao: 'novo_dispositivo', dispositivo, modelo, local, descricoes, conexoes: conexoesFinais, direcoes: direcoesFinais });
+        db.dispositivos.push({
+          dispositivo, modelo, local, descricoes,
+          conexoes: conexoesFinais,
+          direcoes: direcoesFinais,
+          portasDestino: portasDestFinais
+        });
+        enfileirarAcao({
+          acao: 'novo_dispositivo',
+          dispositivo, modelo, local, descricoes,
+          conexoes: conexoesFinais,
+          direcoes: direcoesFinais,
+          portasDestino: portasDestFinais
+        });
         acoesDePortaParaEnviar.forEach(acao => enfileirarAcao(acao));
       }
 
@@ -461,16 +497,20 @@
       alert("✔ TAG salva com sucesso!");
     }
 
-    function vincularDestinoBidirecional(nomeDestino, nomeOrigem, portaOrigem = '', tipoCaboOrigem = '') {
+    function vincularDestinoBidirecional(nomeDestino, nomeOrigem, portaOrigem = '', tipoCaboOrigem = '', dirOrigem = 'OUT') {
       return new Promise((resolve) => {
         const dispDest = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === nomeDestino);
-        if (!dispDest) return resolve({ sucesso: true, acaoDestino: null });
+        if (!dispDest) return resolve({ sucesso: true, portaDestinoEscolhida: '', acaoDestino: null });
 
         const modDest = db.modelos.find(m => m.modelo.trim().toUpperCase() === dispDest.modelo.trim().toUpperCase());
-        if (!modDest || Number(modDest.qtd) === 0) return resolve({ sucesso: true, acaoDestino: null });
+        if (!modDest || Number(modDest.qtd) === 0) return resolve({ sucesso: true, portaDestinoEscolhida: '', acaoDestino: null });
 
         const qtdPortas = Number(modDest.qtd);
         if (!dispDest.conexoes) dispDest.conexoes = {};
+        if (!dispDest.portasDestino) dispDest.portasDestino = {};
+        if (!dispDest.direcoes) dispDest.direcoes = {};
+
+        const chavePortaOrigem = String(portaOrigem || '').trim().toUpperCase();
 
         if (qtdPortas === 1) {
           const infoPorta = parsePortaModelo(modDest.descricoes[0] || 'Con 1');
@@ -478,23 +518,34 @@
           const tipoCaboDest = infoPorta.tipoCabo;
           const chavePortaDest = labelPortaDest.toUpperCase();
           const valorAtualDest = (dispDest.conexoes[chavePortaDest] || '').trim().toUpperCase();
-          const dirSalvaDest = (dispDest.direcoes && dispDest.direcoes[chavePortaDest]) ? dispDest.direcoes[chavePortaDest] : '';
+          const dirPadraoDest = infoPorta.isSuperior ? 'IN' : 'OUT';
+          const dirEfetivaDest = (dispDest.direcoes[chavePortaDest] || dirPadraoDest).toUpperCase();
 
           if (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest)) {
             alert(`🚫 CABOS INCOMPATÍVEIS:\n• ${nomeOrigem} (${portaOrigem}): ${obterNomeCabo(tipoCaboOrigem)}\n• ${nomeDestino} (${labelPortaDest}): ${obterNomeCabo(tipoCaboDest)}\n\nO campo foi revertido.`);
             return resolve({ sucesso: false });
           }
 
-          if (valorAtualDest === nomeOrigem) return resolve({ sucesso: true, acaoDestino: null });
-          if (valorAtualDest && valorAtualDest !== '') {
+          if (valorAtualDest && valorAtualDest !== '' && valorAtualDest !== nomeOrigem) {
             alert(`🚫 VÍNCULO BLOQUEADO:\nA porta "${labelPortaDest}" de "${nomeDestino}" já está ocupada por "${valorAtualDest}".`);
             return resolve({ sucesso: false });
           }
 
           dispDest.conexoes[chavePortaDest] = nomeOrigem;
+          dispDest.portasDestino[chavePortaDest] = chavePortaOrigem;
+          dispDest.direcoes[chavePortaDest] = dirEfetivaDest;
+
           return resolve({
             sucesso: true,
-            acaoDestino: { acao: 'editar_porta', dispositivo: dispDest.dispositivo, labelSlot: labelPortaDest, novoValor: nomeOrigem, direcao: dirSalvaDest }
+            portaDestinoEscolhida: chavePortaDest,
+            acaoDestino: {
+              acao: 'editar_porta',
+              dispositivo: dispDest.dispositivo,
+              labelSlot: labelPortaDest,
+              novoValor: nomeOrigem,
+              direcao: dirEfetivaDest,
+              portaDestino: chavePortaOrigem
+            }
           });
         }
 
@@ -511,38 +562,49 @@
           const infoPorta = parsePortaModelo(modDest.descricoes[i] || `Con ${i + 1}`);
           const nomePorta = infoPorta.nome;
           const chavePorta = nomePorta.toUpperCase();
-          const dirSalvaDest = (dispDest.direcoes && dispDest.direcoes[chavePorta]) ? dispDest.direcoes[chavePorta] : '';
-          const isSupDest = dirSalvaDest ? (dirSalvaDest === 'IN') : infoPorta.isSuperior;
+          const dirPadraoDest = infoPorta.isSuperior ? 'IN' : 'OUT';
+          const dirEfetivaDest = (dispDest.direcoes[chavePorta] || dirPadraoDest).toUpperCase();
+          const isSupDest = dirEfetivaDest === 'IN';
           const iconeDir = isSupDest ? '⬆️' : '⬇️';
           const tipoCaboDest = infoPorta.tipoCabo;
           const ocupante = (dispDest.conexoes[chavePorta] || '').trim().toUpperCase();
+          const portaOcupadaPorOrigem = (dispDest.portasDestino[chavePorta] || '').trim().toUpperCase();
           const caboIncompativel = (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest));
 
           const btn = document.createElement('button');
           btn.type = 'button';
 
+          const jaLigadaNestaMesmaPorta = (ocupante === nomeOrigem && (!portaOcupadaPorOrigem || portaOcupadaPorOrigem === chavePortaOrigem));
+
           if (caboIncompativel) {
             btn.className = 'btn-porta-ocupada';
             btn.disabled = true;
             btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong><br><small style="color:#dc3545;">Incompatível (${obterNomeCabo(tipoCaboDest)})</small>`;
-          } else if (!ocupante || ocupante === nomeOrigem) {
+          } else if (!ocupante || jaLigadaNestaMesmaPorta) {
             btn.className = 'btn-porta-livre';
             btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong>` + (tipoCaboDest ? `<br><small style="font-weight:normal; opacity:0.9;">${obterNomeCabo(tipoCaboDest)}</small>` : '');
             btn.onclick = () => {
               modal.style.display = 'none';
-              if (ocupante === nomeOrigem) resolve({ sucesso: true, acaoDestino: null });
-              else {
-                dispDest.conexoes[chavePorta] = nomeOrigem;
-                resolve({
-                  sucesso: true,
-                  acaoDestino: { acao: 'editar_porta', dispositivo: dispDest.dispositivo, labelSlot: nomePorta, novoValor: nomeOrigem, direcao: dirSalvaDest }
-                });
-              }
+              dispDest.conexoes[chavePorta] = nomeOrigem;
+              dispDest.portasDestino[chavePorta] = chavePortaOrigem;
+              dispDest.direcoes[chavePorta] = dirEfetivaDest;
+              resolve({
+                sucesso: true,
+                portaDestinoEscolhida: chavePorta,
+                acaoDestino: {
+                  acao: 'editar_porta',
+                  dispositivo: dispDest.dispositivo,
+                  labelSlot: nomePorta,
+                  novoValor: nomeOrigem,
+                  direcao: dirEfetivaDest,
+                  portaDestino: chavePortaOrigem
+                }
+              });
             };
           } else {
             btn.className = 'btn-porta-ocupada';
             btn.disabled = true;
-            btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong><br><small>Ocupada: ${ocupante}</small>`;
+            btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong><br><small>Ocupada: ${ocupante}${portaOcupadaPorOrigem ? ':' + portaOcupadaPorOrigem : ''}</small>`;
           }
           lista.appendChild(btn);
         }
@@ -555,18 +617,25 @@
       });
     }
 
-    function desvincularDestinoBidirecional(nomeDestinoAntigo, nomeOrigem) {
+    function desvincularDestinoBidirecional(nomeDestinoAntigo, nomeOrigem, portaDestinoEspecifica = '') {
       const dispDest = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === nomeDestinoAntigo);
       if (!dispDest || !dispDest.conexoes) return;
-      const chaveEncontrada = Object.keys(dispDest.conexoes).find(
-        chave => (dispDest.conexoes[chave] || '').trim().toUpperCase() === nomeOrigem
-      );
+
+      let chaveEncontrada = '';
+      if (portaDestinoEspecifica && (dispDest.conexoes[portaDestinoEspecifica] || '').trim().toUpperCase() === nomeOrigem) {
+        chaveEncontrada = portaDestinoEspecifica;
+      } else {
+        chaveEncontrada = Object.keys(dispDest.conexoes).find(
+          chave => (dispDest.conexoes[chave] || '').trim().toUpperCase() === nomeOrigem
+        ) || '';
+      }
       if (!chaveEncontrada) return;
 
       if (confirm(`Deseja também liberar a porta "${chaveEncontrada}" da TAG "${nomeDestinoAntigo}"?`)) {
         delete dispDest.conexoes[chaveEncontrada];
+        if (dispDest.portasDestino) delete dispDest.portasDestino[chaveEncontrada];
         if (dispDest.direcoes) delete dispDest.direcoes[chaveEncontrada];
-        enfileirarAcao({ acao: 'editar_porta', dispositivo: dispDest.dispositivo, labelSlot: chaveEncontrada, novoValor: '', direcao: '' });
+        enfileirarAcao({ acao: 'editar_porta', dispositivo: dispDest.dispositivo, labelSlot: chaveEncontrada, novoValor: '', direcao: '', portaDestino: '' });
       }
     }
 

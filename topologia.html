@@ -612,8 +612,13 @@
           let idCaboLinha = infoPortaOrigem.tipoCabo;
 
           const dispDestObj = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === destino);
-          let portaDestino = '';
-          if (dispDestObj && dispDestObj.conexoes) {
+
+          // Lê primeiro a portaDestino salva diretamente na base (ex.: 1:OUT=001.XV_.001:ZSL)
+          let portaDestino = (disp.portasDestino && disp.portasDestino[portaOrigem])
+            ? disp.portasDestino[portaOrigem].trim().toUpperCase()
+            : '';
+
+          if (!portaDestino && dispDestObj && dispDestObj.conexoes) {
             portaDestino = Object.keys(dispDestObj.conexoes).find(
               k => (dispDestObj.conexoes[k] || '').trim().toUpperCase() === origem
             ) || '';
@@ -697,21 +702,42 @@
 
       const todosIds = Array.from(nodesMap.keys());
       const filhosPorPai = {};
+      const portaPorPaiFilho = {};
       const temPai = new Set();
 
-      todosIds.forEach(id => { filhosPorPai[id] = []; });
+      todosIds.forEach(id => {
+        filhosPorPai[id] = [];
+        portaPorPaiFilho[id] = {};
+      });
+
       edges.forEach(e => {
+        if (e.from === e.to) return;
         if (filhosPorPai[e.from]) {
-          filhosPorPai[e.from].push(e.to);
+          if (!filhosPorPai[e.from].includes(e.to)) {
+            filhosPorPai[e.from].push(e.to);
+          }
+          const portaOrig = String(e.label || '').split(/[↓→↔]/)[0].trim();
+          portaPorPaiFilho[e.from][e.to] = portaOrig;
           temPai.add(e.to);
         }
       });
 
+      // Ordena os filhos pela sequência exata das portas do pai (S1, S2, S3..., TOUT)
+      Object.keys(filhosPorPai).forEach(paiId => {
+        filhosPorPai[paiId].sort((a, b) => {
+          const pA = portaPorPaiFilho[paiId][a] || a;
+          const pB = portaPorPaiFilho[paiId][b] || b;
+          return pA.localeCompare(pB, 'pt-BR', { numeric: true });
+        });
+      });
+
       const raizes = todosIds.filter(id => !temPai.has(id));
+      const listaRaizes = raizes.length > 0 ? raizes : (todosIds.length > 0 ? [todosIds[0]] : []);
+
+      // Calcula níveis (BFS seguro contra ciclos)
       const niveis = {};
       const fila = [];
-
-      (raizes.length > 0 ? raizes : [todosIds[0]]).forEach(r => {
+      listaRaizes.forEach(r => {
         if (r) {
           niveis[r] = 0;
           fila.push(r);
@@ -723,88 +749,108 @@
         const nivelAtual = niveis[atual];
 
         (filhosPorPai[atual] || []).forEach(filho => {
-          const novoNivel = nivelAtual + 1;
-          if ((niveis[filho] === undefined || novoNivel > niveis[filho]) && novoNivel < 50) {
-            niveis[filho] = novoNivel;
+          if (niveis[filho] === undefined) {
+            niveis[filho] = nivelAtual + 1;
             fila.push(filho);
           }
         });
       }
 
-      // Ordena os filhos de cada pai pela ordem natural das portas
-      Object.keys(filhosPorPai).forEach(paiId => {
-        filhosPorPai[paiId].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+      todosIds.forEach(id => {
+        if (niveis[id] === undefined) niveis[id] = 0;
       });
 
-      // Calcula a largura de cada subárvore para centralizar pais sobre filhos
+      // Constrói a Árvore Geradora (cada nó tem no máximo 1 pai de layout)
+      const filhosUnicosLayout = {};
+      todosIds.forEach(id => { filhosUnicosLayout[id] = []; });
+      const jaTemPaiLayout = new Set(listaRaizes);
+
+      function construirArvoreLayout(id) {
+        (filhosPorPai[id] || []).forEach(filho => {
+          if (!jaTemPaiLayout.has(filho) && nodesMap.has(filho)) {
+            jaTemPaiLayout.add(filho);
+            filhosUnicosLayout[id].push(filho);
+            construirArvoreLayout(filho);
+          }
+        });
+      }
+
+      listaRaizes.forEach(r => construirArvoreLayout(r));
+      todosIds.forEach(id => {
+        if (!jaTemPaiLayout.has(id)) {
+          jaTemPaiLayout.add(id);
+          construirArvoreLayout(id);
+        }
+      });
+
       const larguraSubarvore = {};
-      const visitadosLargura = new Set();
-
       function calcularLargura(id) {
-        if (!id || visitadosLargura.has(id)) return 1;
-        visitadosLargura.add(id);
-
-        const filhos = (filhosPorPai[id] || []).filter(f => nodesMap.has(f));
+        const filhos = filhosUnicosLayout[id] || [];
         if (filhos.length === 0) {
           larguraSubarvore[id] = 1;
           return 1;
         }
-
         let soma = 0;
-        filhos.forEach(f => {
-          soma += calcularLargura(f);
-        });
+        filhos.forEach(f => { soma += calcularLargura(f); });
         larguraSubarvore[id] = Math.max(1, soma);
         return larguraSubarvore[id];
       }
 
-      const listaRaizes = raizes.length > 0 ? raizes : todosIds;
       listaRaizes.forEach(r => calcularLargura(r));
-      todosIds.forEach(id => calcularLargura(id));
+      todosIds.forEach(id => {
+        if (larguraSubarvore[id] === undefined) calcularLargura(id);
+      });
 
       const espacoHorizontal = modoLayout === 'LR' ? 180 : 145;
       const espacoVertical = modoLayout === 'LR' ? 160 : 135;
       const nosPosicionados = [];
       const posicionadosSet = new Set();
 
-      function posicionarRamo(id, inicioX) {
+      function posicionarSubarvoreExata(id, inicioX) {
         if (!id || posicionadosSet.has(id) || !nodesMap.has(id)) return;
         posicionadosSet.add(id);
 
         const node = nodesMap.get(id);
-        const nivel = niveis[id] !== undefined ? niveis[id] : 0;
-        const largura = larguraSubarvore[id] || 1;
-        const centro = inicioX + (largura * espacoHorizontal) / 2;
+        const nivel = niveis[id];
+        const filhos = filhosUnicosLayout[id] || [];
+
+        let centroPai = inicioX + espacoHorizontal / 2;
+
+        if (filhos.length > 0) {
+          let cursor = inicioX;
+          filhos.forEach(filho => {
+            posicionarSubarvoreExata(filho, cursor);
+            cursor += (larguraSubarvore[filho] || 1) * espacoHorizontal;
+          });
+
+          const primeiro = nodesMap.get(filhos[0]);
+          const ultimo = nodesMap.get(filhos[filhos.length - 1]);
+          const c1 = modoLayout === 'LR' ? primeiro.y : primeiro.x;
+          const c2 = modoLayout === 'LR' ? ultimo.y : ultimo.x;
+          centroPai = (c1 + c2) / 2;
+        }
 
         node.level = nivel;
         if (modoLayout === 'UD') {
-          node.x = centro;
+          node.x = centroPai;
           node.y = nivel * espacoVertical;
         } else if (modoLayout === 'LR') {
           node.x = nivel * espacoHorizontal;
-          node.y = centro;
+          node.y = centroPai;
         }
         nosPosicionados.push(node);
-
-        let cursorFilho = inicioX;
-        const filhos = (filhosPorPai[id] || []).filter(f => nodesMap.has(f) && !posicionadosSet.has(f));
-        filhos.forEach(filho => {
-          const largFilho = larguraSubarvore[filho] || 1;
-          posicionarRamo(filho, cursorFilho);
-          cursorFilho += largFilho * espacoHorizontal;
-        });
       }
 
       let cursorRaiz = 0;
       listaRaizes.forEach(r => {
         if (!posicionadosSet.has(r)) {
-          posicionarRamo(r, cursorRaiz);
+          posicionarSubarvoreExata(r, cursorRaiz);
           cursorRaiz += (larguraSubarvore[r] || 1) * espacoHorizontal + 80;
         }
       });
       todosIds.forEach(id => {
         if (!posicionadosSet.has(id)) {
-          posicionarRamo(id, cursorRaiz);
+          posicionarSubarvoreExata(id, cursorRaiz);
           cursorRaiz += espacoHorizontal;
         }
       });
@@ -828,13 +874,7 @@
       } else {
         options.layout = { hierarchical: { enabled: false } };
         options.physics = { enabled: false };
-        options.edges = {
-          smooth: {
-            type: 'cubicBezier',
-            forceDirection: modoLayout === 'LR' ? 'horizontal' : 'vertical',
-            roundness: 0.35
-          }
-        };
+        options.edges = { smooth: false };
       }
 
       network = new vis.Network(container, data, options);

@@ -298,13 +298,20 @@
             if (!tagDestino) return '';
 
             if (formatoCon === 'TAG_PORTA') {
-              const objDest = dispositivosOrdenados.find(x => x.dispositivo.trim().toUpperCase() === tagDestino.toUpperCase());
-              if (objDest && objDest.conexoes) {
-                const portaNoDestino = Object.keys(objDest.conexoes).find(
-                  k => (objDest.conexoes[k] || '').trim().toUpperCase() === disp.dispositivo.trim().toUpperCase()
-                );
-                if (portaNoDestino) return `${tagDestino}:${portaNoDestino}`;
+              // Usa primeiro a portaDestino salva diretamente na base (padrão PORTA:DIR=TAG:PORTA_DEST)
+              let portaNoDestino = (disp.portasDestino && disp.portasDestino[chave])
+                ? disp.portasDestino[chave].trim()
+                : '';
+
+              if (!portaNoDestino) {
+                const objDest = dispositivosOrdenados.find(x => x.dispositivo.trim().toUpperCase() === tagDestino.toUpperCase());
+                if (objDest && objDest.conexoes) {
+                  portaNoDestino = Object.keys(objDest.conexoes).find(
+                    k => (objDest.conexoes[k] || '').trim().toUpperCase() === disp.dispositivo.trim().toUpperCase()
+                  ) || '';
+                }
               }
+              if (portaNoDestino) return `${tagDestino}:${portaNoDestino}`;
             }
             return tagDestino;
           });
@@ -375,6 +382,8 @@
           local: d.local || '',
           descricoes: [...(d.descricoes || ['', '', '', '', ''])],
           conexoes: { ...(d.conexoes || {}) },
+          portasDestino: { ...(d.portasDestino || {}) },
+          direcoes: { ...(d.direcoes || {}) },
           jaExistiaNaBase: true,
           modificado: false
         });
@@ -441,10 +450,17 @@
 
           const portasModelo = (modObj.descricoes || []).map((d, i) => parsePortaModelo(d || `Con ${i + 1}`));
           const novasConexoes = {};
+          const novasPortasDest = {};
+          const novasDirecoes = {};
           const eventosTag = [];
 
           portasModelo.forEach(p => {
             const chavePortaOrigem = p.nome.toUpperCase();
+            const dirPadraoOrigem = p.isSuperior ? 'IN' : 'OUT';
+            const dirEfetivaOrigem = (existente && existente.direcoes && existente.direcoes[chavePortaOrigem])
+              ? existente.direcoes[chavePortaOrigem].toUpperCase()
+              : dirPadraoOrigem;
+
             const valorCelula = (norm[chavePortaOrigem] || '').toUpperCase();
             if (!valorCelula) return;
 
@@ -459,6 +475,9 @@
               }
 
               novasConexoes[chavePortaOrigem] = tagDest;
+              novasPortasDest[chavePortaOrigem] = portaDest;
+              novasDirecoes[chavePortaOrigem] = dirEfetivaOrigem;
+
               pendenciasBidirecionais.push({
                 tagOrigem: tag,
                 portaOrigem: chavePortaOrigem,
@@ -469,7 +488,9 @@
             } else {
               if (tagDest) {
                 novasConexoes[chavePortaOrigem] = tagDest;
-                eventosTag.push(`ℹ️ Porta ${chavePortaOrigem} → ${tagDest} (vínculo bidirecional desativado).`);
+                if (portaDest) novasPortasDest[chavePortaOrigem] = portaDest;
+                novasDirecoes[chavePortaOrigem] = dirEfetivaOrigem;
+                eventosTag.push(`ℹ️ Porta ${chavePortaOrigem} → ${tagDest}${portaDest ? ':' + portaDest : ''} (vínculo bidirecional desativado).`);
               }
             }
           });
@@ -484,6 +505,8 @@
             local,
             descricoes,
             conexoes: novasConexoes,
+            portasDestino: novasPortasDest,
+            direcoes: novasDirecoes,
             jaExistiaNaBase: isUpdate,
             modificado: true
           };
@@ -507,32 +530,62 @@
 
           // Regra 3: Se o TAG destino não existir -> Bloqueia e não grava nos dois lados
           if (!objDest) {
-            if (objOrigem && objOrigem.conexoes) delete objOrigem.conexoes[pend.portaOrigem];
+            if (objOrigem) {
+              if (objOrigem.conexoes) delete objOrigem.conexoes[pend.portaOrigem];
+              if (objOrigem.portasDestino) delete objOrigem.portasDestino[pend.portaOrigem];
+              if (objOrigem.direcoes) delete objOrigem.direcoes[pend.portaOrigem];
+            }
             pend.eventosTag.push(`❌ Bloqueado (${pend.portaOrigem}): TAG destino "${pend.tagDest}" não existe (não gravado nos dois lados).`);
             return;
           }
 
           const modDest = (db.modelos || []).find(m => m.modelo.trim().toUpperCase() === objDest.modelo.trim().toUpperCase());
-          const portasValidasDest = modDest
-            ? (modDest.descricoes || []).map((d, i) => parsePortaModelo(d || `Con ${i + 1}`).nome.toUpperCase())
+          const portasObjDest = modDest
+            ? (modDest.descricoes || []).map((d, i) => parsePortaModelo(d || `Con ${i + 1}`))
             : [];
+          const portasValidasDest = portasObjDest.map(x => x.nome.toUpperCase());
 
           // Regra 2: Se o TAG destino existir e a porta não existir -> Bloqueia e não grava nos dois lados
           if (portasValidasDest.length > 0 && !portasValidasDest.includes(pend.portaDest)) {
-            if (objOrigem && objOrigem.conexoes) delete objOrigem.conexoes[pend.portaOrigem];
+            if (objOrigem) {
+              if (objOrigem.conexoes) delete objOrigem.conexoes[pend.portaOrigem];
+              if (objOrigem.portasDestino) delete objOrigem.portasDestino[pend.portaOrigem];
+              if (objOrigem.direcoes) delete objOrigem.direcoes[pend.portaOrigem];
+            }
             pend.eventosTag.push(`❌ Bloqueado (${pend.portaOrigem}): Porta "${pend.portaDest}" não existe no modelo ${objDest.modelo} de ${pend.tagDest} (não gravado nos dois lados).`);
             return;
           }
 
           const ocupanteAtual = (objDest.conexoes[pend.portaDest] || '').trim().toUpperCase();
+          const portaOcupadaPorOrigem = (objDest.portasDestino && objDest.portasDestino[pend.portaDest])
+            ? objDest.portasDestino[pend.portaDest].trim().toUpperCase()
+            : '';
+
+          const jaLigadaNestaMesmaPorta = (ocupanteAtual === pend.tagOrigem && (!portaOcupadaPorOrigem || portaOcupadaPorOrigem === pend.portaOrigem));
 
           // Regra 1: Se a porta destino estiver ocupada -> Bloqueia e não grava nos dois lados
-          if (!ocupanteAtual || ocupanteAtual === pend.tagOrigem) {
+          if (!ocupanteAtual || jaLigadaNestaMesmaPorta) {
+            const infoPortaDest = portasObjDest.find(x => x.nome.toUpperCase() === pend.portaDest);
+            const dirPadraoDest = infoPortaDest ? (infoPortaDest.isSuperior ? 'IN' : 'OUT') : 'OUT';
+            const dirEfetivaDest = (objDest.direcoes && objDest.direcoes[pend.portaDest])
+              ? objDest.direcoes[pend.portaDest].toUpperCase()
+              : dirPadraoDest;
+
+            if (!objDest.portasDestino) objDest.portasDestino = {};
+            if (!objDest.direcoes) objDest.direcoes = {};
+
             objDest.conexoes[pend.portaDest] = pend.tagOrigem;
+            objDest.portasDestino[pend.portaDest] = pend.portaOrigem;
+            objDest.direcoes[pend.portaDest] = dirEfetivaDest;
             objDest.modificado = true;
+
             pend.eventosTag.push(`✔ Vínculo duplo: ${pend.portaOrigem} ↔ ${pend.tagDest}:${pend.portaDest}`);
           } else {
-            if (objOrigem && objOrigem.conexoes) delete objOrigem.conexoes[pend.portaOrigem];
+            if (objOrigem) {
+              if (objOrigem.conexoes) delete objOrigem.conexoes[pend.portaOrigem];
+              if (objOrigem.portasDestino) delete objOrigem.portasDestino[pend.portaOrigem];
+              if (objOrigem.direcoes) delete objOrigem.direcoes[pend.portaOrigem];
+            }
             pend.eventosTag.push(`❌ Bloqueado (${pend.portaOrigem}): Porta ${pend.tagDest}:${pend.portaDest} já ocupada por "${ocupanteAtual}" (não gravado nos dois lados).`);
           }
         });
@@ -595,7 +648,9 @@
           modelo: reg.modelo,
           local: reg.local,
           descricoes: reg.descricoes,
-          conexoes: reg.conexoes
+          conexoes: reg.conexoes,
+          portasDestino: reg.portasDestino || {},
+          direcoes: reg.direcoes || {}
         };
         if (idxExistente >= 0) db.dispositivos[idxExistente] = objLimpo;
         else db.dispositivos.push(objLimpo);
@@ -610,7 +665,9 @@
           modelo: r.modelo,
           local: r.local,
           descricoes: r.descricoes,
-          conexoes: r.conexoes
+          conexoes: r.conexoes,
+          portasDestino: r.portasDestino || {},
+          direcoes: r.direcoes || {}
         }))
       });
 

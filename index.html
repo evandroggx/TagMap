@@ -642,10 +642,29 @@
         const isSupFinal = dirCustom ? (dirCustom === 'IN') : infoPorta.isSuperior;
 
         const valorAtual = (disp.conexoes && disp.conexoes[chavePorta]) ? disp.conexoes[chavePorta].trim() : '';
-        const textoBotao = valorAtual ? valorAtual : 'LIVRE';
+        const destUpper = valorAtual.toUpperCase();
 
-        const existeNaBase = valorAtual ? db.dispositivos.some(d => d.dispositivo.trim().toUpperCase() === valorAtual.toUpperCase()) : false;
-        let classeExtra = !valorAtual ? 'vazio' : (!existeNaBase ? 'nao-cadastrado' : '');
+        const dispDestObj = valorAtual
+          ? db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === destUpper)
+          : null;
+
+        // Lê a porta de destino diretamente gravada na base (ex.: 1:OUT=001.XV_.001:ZSL)
+        let portaNoDestino = (disp.portasDestino && disp.portasDestino[chavePorta])
+          ? disp.portasDestino[chavePorta].trim()
+          : '';
+
+        // Fallback caso exista algum registro sem portaDestino explícita
+        if (!portaNoDestino && dispDestObj && dispDestObj.conexoes) {
+          portaNoDestino = Object.keys(dispDestObj.conexoes).find(
+            k => (dispDestObj.conexoes[k] || '').trim().toUpperCase() === disp.dispositivo.trim().toUpperCase()
+          ) || '';
+        }
+
+        const textoBotao = valorAtual
+          ? (portaNoDestino ? `${valorAtual}:${portaNoDestino}` : valorAtual)
+          : 'LIVRE';
+
+        let classeExtra = !valorAtual ? 'vazio' : (!dispDestObj ? 'nao-cadastrado' : '');
         const acaoClique = valorAtual ? `onclick="abrirDispositivoVinculado('${valorAtual}')"` : 'disabled style="cursor:default; opacity:0.7;"';
 
         const cardHTML = `<div class="slot-card"><span>${labelSlot}</span><button class="btn-tag ${classeExtra}" ${acaoClique}>${textoBotao}</button></div>`;
