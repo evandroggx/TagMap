@@ -1,4 +1,5 @@
 (function () {
+    
     // 0. Garante o ícone (favicon e Apple Touch Icon) em todas as páginas
     if (!document.querySelector('link[rel="icon"]')) {
       const linkIcon = document.createElement('link');
