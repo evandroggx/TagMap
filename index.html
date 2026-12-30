@@ -638,6 +638,9 @@
         const infoPorta = parsePortaModelo(descricoes[i] || `Con ${i + 1}`);
         const labelSlot = infoPorta.nome;
         const chavePorta = labelSlot.toUpperCase();
+        const dirCustom = (disp.direcoes && disp.direcoes[chavePorta]) ? disp.direcoes[chavePorta].toUpperCase() : '';
+        const isSupFinal = dirCustom ? (dirCustom === 'IN') : infoPorta.isSuperior;
+
         const valorAtual = (disp.conexoes && disp.conexoes[chavePorta]) ? disp.conexoes[chavePorta].trim() : '';
         const textoBotao = valorAtual ? valorAtual : 'LIVRE';
 
@@ -646,7 +649,7 @@
         const acaoClique = valorAtual ? `onclick="abrirDispositivoVinculado('${valorAtual}')"` : 'disabled style="cursor:default; opacity:0.7;"';
 
         const cardHTML = `<div class="slot-card"><span>${labelSlot}</span><button class="btn-tag ${classeExtra}" ${acaoClique}>${textoBotao}</button></div>`;
-        if (infoPorta.isSuperior) { gridSup.innerHTML += cardHTML; temSup = true; }
+        if (isSupFinal) { gridSup.innerHTML += cardHTML; temSup = true; }
         else { gridInf.innerHTML += cardHTML; temInf = true; }
       }
 
