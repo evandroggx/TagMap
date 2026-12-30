@@ -681,6 +681,20 @@
         });
       });
 
+      // Remove do mapa as TAGs que ficaram sem nenhuma conexão ativa após o filtro de cabos
+      const nosComConexaoAtiva = new Set();
+      edges.forEach(e => {
+        nosComConexaoAtiva.add(e.from);
+        nosComConexaoAtiva.add(e.to);
+      });
+      if (tagFoco) nosComConexaoAtiva.add(tagFoco);
+
+      Array.from(nodesMap.keys()).forEach(id => {
+        if (!nosComConexaoAtiva.has(id)) {
+          nodesMap.delete(id);
+        }
+      });
+
       const todosIds = Array.from(nodesMap.keys());
       const filhosPorPai = {};
       const temPai = new Set();
