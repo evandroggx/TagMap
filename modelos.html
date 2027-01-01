@@ -12,8 +12,10 @@
     label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; }
     input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; width: 100%; box-sizing: border-box; }
+    input[readonly], select:disabled { background: #e9ecef !important; color: #555 !important; cursor: not-allowed; font-weight: bold; }
     .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
     .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
+    .btn-danger { background: #dc3545; color: #fff; }
 
     .rgb-box { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px; margin-top: 8px; }
     .rgb-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px; font-weight: bold; }
@@ -71,13 +73,13 @@
     </div>
     
     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; margin-bottom:6px;">
-      <label style="margin:0;">⬆️ Conexões Superiores (Entradas / Trunk):</label>
+      <label style="margin:0;">⬆️ Entradas (Conexões Superiores):</label>
       <input type="number" id="qtd-mod-sup" min="0" max="30" value="0" style="max-width:75px; padding:6px; text-align:center;" oninput="gerarLinhasPortasModelo('sup')" />
     </div>
     <div id="lista-inputs-sup"></div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; margin-bottom:6px;">
-      <label style="margin:0;">⬇️ Conexões Inferiores (Saídas / Campo):</label>
+      <label style="margin:0;">⬇️ Saídas (Conexões Inferiores):</label>
       <input type="number" id="qtd-mod-inf" min="0" max="60" value="0" style="max-width:75px; padding:6px; text-align:center;" oninput="gerarLinhasPortasModelo('inf')" />
     </div>
     <div id="lista-inputs-inf"></div>
@@ -85,6 +87,10 @@
     <div class="row" style="margin-top:14px; margin-bottom:0;">
       <button class="btn" style="flex:2;" id="btn-salvar-mod" onclick="salvarModelo()">Salvar Modelo</button>
       <button class="btn btn-sec" style="flex:1; display:none;" id="btn-cancelar-mod" onclick="cancelarEdicaoMod()">Cancelar</button>
+    </div>
+
+    <div class="row" id="row-excluir-mod" style="margin-top:10px; margin-bottom:0; display:none;">
+      <button type="button" class="btn btn-danger" style="width:100%;" id="btn-excluir-mod" onclick="excluirModeloAtual()">🗑️ Excluir Modelo</button>
     </div>
   </div>
 
@@ -278,6 +284,7 @@
       const inputQtd = document.getElementById(isSup ? 'qtd-mod-sup' : 'qtd-mod-inf');
       const container = document.getElementById(isSup ? 'lista-inputs-sup' : 'lista-inputs-inf');
       const qtd = Math.max(0, Math.min(60, Number(inputQtd.value) || 0));
+      const emEdicao = !!document.getElementById('edit-mod-original').value;
 
       const atuais = dadosExistentes || Array.from(container.querySelectorAll('.linha-porta-mod')).map(row => ({
         nome: row.querySelector('.inp-porta-nome').value,
@@ -288,10 +295,13 @@
       for (let i = 0; i < qtd; i++) {
         const item = atuais[i] || { nome: '', tipoCabo: '' };
         const placeholder = isSup ? `Ex: TIN${qtd > 1 ? i + 1 : ''}` : `Ex: S${i + 1}`;
+        const attrReadonly = emEdicao ? 'readonly title="As portas não podem ser alteradas após o cadastro."' : '';
+        const attrDisabled = emEdicao ? 'disabled title="O cabo padrão da porta não pode ser alterado após o cadastro."' : '';
+
         container.innerHTML += `
           <div class="row linha-porta-mod" style="margin-bottom:6px;">
-            <input type="text" class="inp-porta-nome" value="${item.nome}" placeholder="${placeholder}" style="flex:1;" />
-            <select class="sel-porta-cabo" style="flex:1.2;">${montarOpcoesSelectCabo(item.tipoCabo)}</select>
+            <input type="text" class="inp-porta-nome" value="${item.nome}" placeholder="${placeholder}" style="flex:1;" ${attrReadonly} />
+            <select class="sel-porta-cabo" style="flex:1.2;" ${attrDisabled}>${montarOpcoesSelectCabo(item.tipoCabo)}</select>
           </div>`;
       }
     }
@@ -301,7 +311,11 @@
       if (!mod) return;
       document.getElementById('titulo-form-mod').innerText = `Editando Modelo: ${mod.modelo}`;
       document.getElementById('edit-mod-original').value = mod.modelo;
-      document.getElementById('novo-mod-nome').value = mod.modelo;
+
+      const inpNome = document.getElementById('novo-mod-nome');
+      inpNome.value = mod.modelo;
+      inpNome.readOnly = true;
+      inpNome.title = 'O nome do modelo não pode ser alterado após o cadastro.';
 
       const partesCor = (mod.cor || '#0066cc,1').split(',');
       const rgb = hexParaRgb(partesCor[0]);
@@ -319,24 +333,45 @@
         else listaInf.push({ nome: info.nome, tipoCabo: info.tipoCabo });
       });
 
-      document.getElementById('qtd-mod-sup').value = listaSup.length;
+      const inpQtdSup = document.getElementById('qtd-mod-sup');
+      inpQtdSup.value = listaSup.length;
+      inpQtdSup.readOnly = true;
+      inpQtdSup.title = 'A quantidade de entradas não pode ser alterada após o cadastro.';
       gerarLinhasPortasModelo('sup', listaSup);
-      document.getElementById('qtd-mod-inf').value = listaInf.length;
+
+      const inpQtdInf = document.getElementById('qtd-mod-inf');
+      inpQtdInf.value = listaInf.length;
+      inpQtdInf.readOnly = true;
+      inpQtdInf.title = 'A quantidade de saídas não pode ser alterada após o cadastro.';
       gerarLinhasPortasModelo('inf', listaInf);
 
       document.getElementById('btn-salvar-mod').innerText = 'Salvar Alterações';
       document.getElementById('btn-cancelar-mod').style.display = 'block';
+      document.getElementById('row-excluir-mod').style.display = 'flex';
       document.getElementById('box-form-mod').scrollIntoView({ behavior: 'smooth' });
     }
 
     function cancelarEdicaoMod() {
       document.getElementById('titulo-form-mod').innerText = 'Cadastrar Novo Modelo';
       document.getElementById('edit-mod-original').value = '';
-      document.getElementById('novo-mod-nome').value = '';
-      document.getElementById('qtd-mod-sup').value = 0;
+
+      const inpNome = document.getElementById('novo-mod-nome');
+      inpNome.value = '';
+      inpNome.readOnly = false;
+      inpNome.title = '';
+
+      const inpQtdSup = document.getElementById('qtd-mod-sup');
+      inpQtdSup.value = 0;
+      inpQtdSup.readOnly = false;
+      inpQtdSup.title = '';
       document.getElementById('lista-inputs-sup').innerHTML = '';
-      document.getElementById('qtd-mod-inf').value = 0;
+
+      const inpQtdInf = document.getElementById('qtd-mod-inf');
+      inpQtdInf.value = 0;
+      inpQtdInf.readOnly = false;
+      inpQtdInf.title = '';
       document.getElementById('lista-inputs-inf').innerHTML = '';
+
       document.getElementById('rgb-r').value = 0;
       document.getElementById('rgb-g').value = 102;
       document.getElementById('rgb-b').value = 204;
@@ -345,51 +380,90 @@
       document.getElementById('busca-edit-mod').value = '';
       document.getElementById('btn-salvar-mod').innerText = 'Salvar Modelo';
       document.getElementById('btn-cancelar-mod').style.display = 'none';
+      document.getElementById('row-excluir-mod').style.display = 'none';
+    }
+
+    function excluirModeloAtual() {
+      const modeloOriginal = document.getElementById('edit-mod-original').value.trim();
+      if (!modeloOriginal) return;
+
+      const modUpper = modeloOriginal.toUpperCase();
+      const tagsVinculadas = (db.dispositivos || []).filter(
+        d => String(d.modelo || '').trim().toUpperCase() === modUpper
+      );
+
+      if (tagsVinculadas.length > 0) {
+        const amostra = tagsVinculadas.slice(0, 10).map(d => d.dispositivo).join(', ');
+        const mais = tagsVinculadas.length > 10 ? ` e mais ${tagsVinculadas.length - 10}...` : '';
+        return alert(
+          `🚫 EXCLUSÃO BLOQUEADA:\nO modelo "${modeloOriginal}" está sendo usado por ${tagsVinculadas.length} TAG(s):\n\n` +
+          `• ${amostra}${mais}\n\n` +
+          `Altere o modelo ou exclua essas TAGs primeiro antes de remover este modelo.`
+        );
+      }
+
+      if (!confirm(`Tem certeza que deseja excluir permanentemente o modelo "${modeloOriginal}"?`)) {
+        return;
+      }
+
+      db.modelos = db.modelos.filter(m => m.modelo.trim().toUpperCase() !== modUpper);
+      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+
+      enfileirarAcao({
+        acao: 'excluir_modelo',
+        modelo: modeloOriginal
+      });
+
+      cancelarEdicaoMod();
+      atualizarListas();
+      processarFila();
+      alert(`🗑️ Modelo "${modeloOriginal}" excluído com sucesso!`);
     }
 
     function salvarModelo() {
       const modeloOriginal = document.getElementById('edit-mod-original').value;
-      const modelo = document.getElementById('novo-mod-nome').value.trim().toUpperCase();
       const cor = `${rgbParaHex(document.getElementById('rgb-r').value, document.getElementById('rgb-g').value, document.getElementById('rgb-b').value)},${document.getElementById('cor-fonte').value}`;
 
-      if (!modelo) return alert("Preencha o nome do modelo.");
-      const modeloJaExiste = db.modelos.some(m =>
-        m.modelo.trim().toUpperCase() === modelo &&
-        m.modelo.trim().toUpperCase() !== modeloOriginal.trim().toUpperCase()
-      );
-      if (modeloJaExiste) return alert(`🚫 O Modelo "${modelo}" já está cadastrado na base!`);
-
-      const descricoes = [];
-      let erroNomeVazio = false;
-
-      document.querySelectorAll('#lista-inputs-sup .linha-porta-mod').forEach(row => {
-        const nome = row.querySelector('.inp-porta-nome').value.trim().toUpperCase();
-        const tipoCabo = row.querySelector('.sel-porta-cabo').value;
-        if (!nome) erroNomeVazio = true;
-        else descricoes.push(`${nome}:IN:${tipoCabo}`);
-      });
-
-      document.querySelectorAll('#lista-inputs-inf .linha-porta-mod').forEach(row => {
-        const nome = row.querySelector('.inp-porta-nome').value.trim().toUpperCase();
-        const tipoCabo = row.querySelector('.sel-porta-cabo').value;
-        if (!nome) erroNomeVazio = true;
-        else descricoes.push(`${nome}:OUT:${tipoCabo}`);
-      });
-
-      if (erroNomeVazio) return alert("Preencha o nome de todas as conexões adicionadas.");
-      if (descricoes.length === 0) return alert("Adicione pelo menos 1 conexão superior ou inferior.");
-
-      const qtd = descricoes.length;
       if (modeloOriginal) {
         const modAntigo = db.modelos.find(m => m.modelo === modeloOriginal);
         if (modAntigo) {
-          modAntigo.modelo = modelo;
           modAntigo.cor = cor;
-          modAntigo.qtd = qtd;
-          modAntigo.descricoes = descricoes;
+          enfileirarAcao({
+            acao: 'editar_modelo',
+            modeloOriginal,
+            modelo: modAntigo.modelo,
+            cor,
+            qtd: modAntigo.qtd,
+            descricoes: modAntigo.descricoes
+          });
         }
-        enfileirarAcao({ acao: 'editar_modelo', modeloOriginal, modelo, cor, qtd, descricoes });
       } else {
+        const modelo = document.getElementById('novo-mod-nome').value.trim().toUpperCase();
+        if (!modelo) return alert("Preencha o nome do modelo.");
+        const modeloJaExiste = db.modelos.some(m => m.modelo.trim().toUpperCase() === modelo);
+        if (modeloJaExiste) return alert(`🚫 O Modelo "${modelo}" já está cadastrado na base!`);
+
+        const descricoes = [];
+        let erroNomeVazio = false;
+
+        document.querySelectorAll('#lista-inputs-sup .linha-porta-mod').forEach(row => {
+          const nome = row.querySelector('.inp-porta-nome').value.trim().toUpperCase();
+          const tipoCabo = row.querySelector('.sel-porta-cabo').value;
+          if (!nome) erroNomeVazio = true;
+          else descricoes.push(`${nome}:IN:${tipoCabo}`);
+        });
+
+        document.querySelectorAll('#lista-inputs-inf .linha-porta-mod').forEach(row => {
+          const nome = row.querySelector('.inp-porta-nome').value.trim().toUpperCase();
+          const tipoCabo = row.querySelector('.sel-porta-cabo').value;
+          if (!nome) erroNomeVazio = true;
+          else descricoes.push(`${nome}:OUT:${tipoCabo}`);
+        });
+
+        if (erroNomeVazio) return alert("Preencha o nome de todas as conexões adicionadas.");
+        if (descricoes.length === 0) return alert("Adicione pelo menos 1 conexão superior ou inferior.");
+
+        const qtd = descricoes.length;
         db.modelos.push({ modelo, cor, qtd, descricoes });
         enfileirarAcao({ acao: 'novo_modelo', modelo, cor, qtd, descricoes });
       }

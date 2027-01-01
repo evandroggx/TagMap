@@ -57,7 +57,7 @@
   <div class="box">
     <h2>🔍 Consultar TAGs</h2>
     <ul class="passo-lista">
-      <li><strong>Busca Rápida:</strong> Digite a TAG ou Local ou Modelo ou qualquer texto das descrições para filtrar instantaneamente.</li>
+      <li><strong>Busca Rápida:</strong> Digite a TAG, o Local, o Modelo ou qualquer texto das descrições para filtrar instantaneamente.</li>
       <li><strong>Navegação entre Portas:</strong> Toque no botão azul de qualquer equipamento conectado para abrir a ficha dele na hora.</li>
       <li><strong>Atalhos:</strong> Use o botão <strong>Topologia</strong> para ver o mapa daquela TAG ou <strong>Editar</strong> (se tiver permissão) para alterar suas conexões.</li>
     </ul>
@@ -69,7 +69,7 @@
     <ul class="passo-lista">
       <li><strong>1 Toque na Caixa:</strong> Abre um cartão no rodapé mostrando Modelo, Local e as Descrições preenchidas da TAG.</li>
       <li><strong>2 Toques na Caixa:</strong> Foca o diagrama exclusivamente naquela TAG e seus vizinhos.</li>
-      <li><strong>Botão ⚙️ Filtros (canto superior direito):</strong> Permite alternar entre <em>Árvore Vertical</em>, <em>Horizontal</em> ou <em>Teia</em>, filtrar por Local, escolher quantos níveis acima/abaixo exibir e ocultar/mostrar tipos de cabo.</li>
+      <li><strong>Botão ⚙️ Filtros (canto superior direito):</strong> Permite alternar entre <em>Árvore Vertical</em>, <em>Horizontal</em> ou <em>Teia</em>, filtrar por Local, escolher quantos níveis acima/abaixo e Exportar PDF ou SVG.</li>
     </ul>
   </div>
 
@@ -79,7 +79,6 @@
     <ul class="passo-lista">
       <li><strong>Cadastrar ou Editar:</strong> Escolha uma TAG existente na busca superior para editar ou preencha os campos abaixo para criar uma nova.</li>
       <li><strong>Vínculo Automático (Bidirecional):</strong> Ao digitar o destino em uma porta, o sistema verifica se os tipos de cabo são compatíveis e já conecta automaticamente a porta correspondente no equipamento de destino.</li>
-      <li><strong>Troca de Modelo Segura:</strong> Se você mudar o modelo de uma TAG já conectada, as portas com o mesmo nome são mantidas e as portas antigas que deixaram de existir são liberadas automaticamente.</li>
     </ul>
   </div>
 
@@ -98,15 +97,22 @@
     <h2>🔌 Gerenciar Cabos / Protocolos (Edição)</h2>
     <ul class="passo-lista">
       <li><strong>Padronização de Rede:</strong> Cadastre os tipos de cabo ou protocolos da planta (ex.: <em>Fibra Óptica, Profibus DP, Rede Ethernet, 24VCC</em>).</li>
-      <li><strong>Cor das Linhas:</strong> Cada tipo de cabo recebe uma cor RGB que pinta as linhas de ligação e monta a legenda automática na tela de Topologia.</li>
+      <li><strong>Cor das Linhas:</strong> Cada tipo de cabo recebe uma cor RGB que pinta as linhas de ligação na tela de Topologia.</li>
     </ul>
   </div>
 
-  <!-- USUÁRIOS E EXCEL -->
+  <!-- USUÁRIOS -->
   <div class="box">
-    <h2>👥 Usuários & 📊 Import / Export Excel</h2>
+    <h2>👥 Usuários</h2>
     <ul class="passo-lista">
       <li><strong>Gerenciar Usuários:</strong> Permite criar contas individuais, redefinir senhas, excluir acessos e marcar exatamente quais telas cada técnico pode editar.</li>
+    </ul>
+  </div>
+
+  <!-- EXCEL -->
+  <div class="box">
+    <h2>📊 Import / Export Excel</h2>
+    <ul class="passo-lista">
       <li><strong>Import / Export Excel (.xlsx):</strong> Baixe planilhas modelo já configuradas com as colunas de portas de cada equipamento para cadastrar dezenas de TAGs de uma só vez ou exportar os dados atuais para backup.</li>
     </ul>
   </div>

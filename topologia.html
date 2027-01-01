@@ -51,6 +51,9 @@
     .btn-acao-filtro.primario {
       background: #0066cc; color: #fff; border-color: #0066cc;
     }
+    .btn-acao-filtro.exportar {
+      background: #198754; color: #fff; border-color: #198754;
+    }
 
     .cabo-lista-drawer {
       max-height: 170px; overflow-y: auto; background: #fff;
@@ -67,7 +70,6 @@
     #area-mapa { flex: 1; position: relative; width: 100%; min-height: 0; }
     #rede-container { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
 
-    .legenda { position: absolute; bottom: 12px; left: 12px; background: rgba(255,255,255,0.94); padding: 8px 12px; border-radius: 6px; border: 1px solid #ccc; font-size: 11px; pointer-events: none; z-index: 100; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
 
     /* CARTÃO DE DETALHES AO CLICAR NA TAG */
@@ -171,13 +173,17 @@
       </div>
 
       <button type="button" class="btn-acao-filtro primario" onclick="limparFiltros()">Mostrar Tudo (Limpar Filtros)</button>
-      <button type="button" id="btn-toggle-legenda" class="btn-acao-filtro" onclick="toggleLegenda()">Ocultar Legenda</button>
+
+      <div class="filtro-grupo">
+        <label>📤 Exportar Mapa Vetorial:</label>
+        <button type="button" class="btn-acao-filtro exportar" onclick="exportarTopologiaPDF()">📄 Exportar PDF (Vetorial)</button>
+        <button type="button" class="btn-acao-filtro" onclick="exportarTopologiaSVG()">📐 Salvar Arquivo SVG</button>
+      </div>
     </div>
   </aside>
 
   <div id="area-mapa">
     <div id="rede-container"></div>
-    <div id="legenda-cabos" class="legenda"></div>
     <div id="card-info-tag-topo" class="card-detalhe-tag" style="display:none;"></div>
   </div>
 
@@ -192,7 +198,8 @@
 
     let cabosSelecionados = new Set();
     let network = null;
-    let legendaVisivel = true;
+    let ultimosNosRenderizados = [];
+    let ultimasArestasRenderizadas = [];
 
     function abrirMenuFiltros() {
       fecharTodasGavetas();
@@ -278,7 +285,6 @@
 
       if (db.dispositivos.length > 0) {
         popularFiltros();
-        renderizarLegendaCabos();
         desenharTopologia();
       }
       if (navigator.onLine) {
@@ -302,46 +308,9 @@
             }
 
             popularFiltros();
-            renderizarLegendaCabos();
             desenharTopologia();
           });
       }
-    }
-
-    function toggleLegenda() {
-      legendaVisivel = !legendaVisivel;
-      renderizarLegendaCabos();
-    }
-
-    function renderizarLegendaCabos() {
-      const divLeg = document.getElementById('legenda-cabos');
-      const btnLeg = document.getElementById('btn-toggle-legenda');
-      if (!divLeg) return;
-
-      const cabos = (db.tiposCabo || [])
-        .slice()
-        .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }));
-
-      if (cabos.length === 0) {
-        divLeg.style.display = 'none';
-        if (btnLeg) btnLeg.style.display = 'none';
-        return;
-      }
-
-      if (btnLeg) {
-        btnLeg.style.display = 'block';
-        btnLeg.innerText = legendaVisivel ? 'Ocultar Legenda' : 'Mostrar Legenda';
-      }
-
-      if (!legendaVisivel) {
-        divLeg.style.display = 'none';
-        return;
-      }
-
-      divLeg.style.display = 'block';
-      divLeg.innerHTML = '<strong>Tipos de Cabo:</strong>' + cabos.map(c =>
-        `<div style="margin-top:3px;"><span class="dot" style="background:${c.cor};"></span>${c.descricao}</div>`
-      ).join('');
     }
 
     function popularFiltros() {
@@ -613,7 +582,6 @@
 
           const dispDestObj = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === destino);
 
-          // Lê primeiro a portaDestino salva diretamente na base (ex.: 1:OUT=001.XV_.001:ZSL)
           let portaDestino = (disp.portasDestino && disp.portasDestino[portaOrigem])
             ? disp.portasDestino[portaOrigem].trim().toUpperCase()
             : '';
@@ -686,19 +654,23 @@
         });
       });
 
-      // Remove do mapa as TAGs que ficaram sem nenhuma conexão ativa após o filtro de cabos
-      const nosComConexaoAtiva = new Set();
-      edges.forEach(e => {
-        nosComConexaoAtiva.add(e.from);
-        nosComConexaoAtiva.add(e.to);
-      });
-      if (tagFoco) nosComConexaoAtiva.add(tagFoco);
+      const totalOpcoesCabo = (db.tiposCabo ? db.tiposCabo.length : 0) + 1;
+      const todosCabosMarcados = (cabosSelecionados.size >= totalOpcoesCabo);
 
-      Array.from(nodesMap.keys()).forEach(id => {
-        if (!nosComConexaoAtiva.has(id)) {
-          nodesMap.delete(id);
-        }
-      });
+      if (!todosCabosMarcados) {
+        const nosComConexaoAtiva = new Set();
+        edges.forEach(e => {
+          nosComConexaoAtiva.add(e.from);
+          nosComConexaoAtiva.add(e.to);
+        });
+        if (tagFoco) nosComConexaoAtiva.add(tagFoco);
+
+        Array.from(nodesMap.keys()).forEach(id => {
+          if (!nosComConexaoAtiva.has(id)) {
+            nodesMap.delete(id);
+          }
+        });
+      }
 
       const todosIds = Array.from(nodesMap.keys());
       const filhosPorPai = {};
@@ -722,7 +694,6 @@
         }
       });
 
-      // Ordena os filhos pela sequência exata das portas do pai (S1, S2, S3..., TOUT)
       Object.keys(filhosPorPai).forEach(paiId => {
         filhosPorPai[paiId].sort((a, b) => {
           const pA = portaPorPaiFilho[paiId][a] || a;
@@ -734,7 +705,6 @@
       const raizes = todosIds.filter(id => !temPai.has(id));
       const listaRaizes = raizes.length > 0 ? raizes : (todosIds.length > 0 ? [todosIds[0]] : []);
 
-      // Calcula níveis (BFS seguro contra ciclos)
       const niveis = {};
       const fila = [];
       listaRaizes.forEach(r => {
@@ -760,7 +730,6 @@
         if (niveis[id] === undefined) niveis[id] = 0;
       });
 
-      // Constrói a Árvore Geradora (cada nó tem no máximo 1 pai de layout)
       const filhosUnicosLayout = {};
       todosIds.forEach(id => { filhosUnicosLayout[id] = []; });
       const jaTemPaiLayout = new Set(listaRaizes);
@@ -855,6 +824,9 @@
         }
       });
 
+      ultimosNosRenderizados = nosPosicionados;
+      ultimasArestasRenderizadas = edges;
+
       const container = document.getElementById('rede-container');
       const data = {
         nodes: new vis.DataSet(nosPosicionados),
@@ -925,7 +897,7 @@
         <div class="card-detalhe-header">
           <strong>${disp.dispositivo}</strong>
           <div class="card-detalhe-acoes">
-            <button type="button" class="btn-mini-card" style="background:#0066cc; color:#fff;" onclick="window.location.href='index.html?tag=${encodeURIComponent(disp.dispositivo)}'">Ficha</button>
+            <button type="button" class="btn-mini-card" style="background:#0066cc; color:#fff;" onclick="window.location.href='consulta.html?tag=${encodeURIComponent(disp.dispositivo)}'">Ficha</button>
             <button type="button" class="btn-mini-card" style="background:#e9ecef; color:#222;" onclick="fecharDetalhesTagTopo()">✕</button>
           </div>
         </div>
@@ -939,6 +911,136 @@
     function fecharDetalhesTagTopo() {
       const card = document.getElementById('card-info-tag-topo');
       if (card) card.style.display = 'none';
+    }
+
+    function escaparXml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function gerarSvgVetorialTopologia() {
+      if (!network || ultimosNosRenderizados.length === 0) return null;
+
+      const posicoes = network.getPositions();
+      const mapNos = new Map();
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+      ultimosNosRenderizados.forEach(n => {
+        const p = posicoes[n.id] || { x: n.x || 0, y: n.y || 0 };
+        const textoLimpo = String(n.label || n.id).replace(/\n/g, ' ');
+        const largura = Math.max(115, textoLimpo.length * 8.5 + 24);
+        const altura = 38;
+
+        mapNos.set(n.id, { ...n, x: p.x, y: p.y, w: largura, h: altura, textoLimpo });
+
+        minX = Math.min(minX, p.x - largura / 2);
+        maxX = Math.max(maxX, p.x + largura / 2);
+        minY = Math.min(minY, p.y - altura / 2);
+        maxY = Math.max(maxY, p.y + altura / 2);
+      });
+
+      const margem = 50;
+      const vbX = Math.floor(minX - margem);
+      const vbY = Math.floor(minY - margem);
+      const vbW = Math.ceil((maxX - minX) + margem * 2);
+      const vbH = Math.ceil((maxY - minY) + margem * 2);
+
+      let svgLinhas = '';
+      let svgCaixas = '';
+
+      ultimasArestasRenderizadas.forEach(e => {
+        const orig = mapNos.get(e.from);
+        const dest = mapNos.get(e.to);
+        if (!orig || !dest) return;
+
+        const cor = (e.color && e.color.color) ? e.color.color : '#555555';
+        const x1 = orig.x, y1 = orig.y;
+        const x2 = dest.x, y2 = dest.y;
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+
+        svgLinhas += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${cor}" stroke-width="2.5" />`;
+
+        if (e.label) {
+          const txtPorta = escaparXml(e.label);
+          const wLabel = Math.max(44, txtPorta.length * 6.5 + 10);
+          svgLinhas += `
+            <rect x="${mx - wLabel / 2}" y="${my - 9}" width="${wLabel}" height="18" rx="3" fill="#ffffff" stroke="${cor}" stroke-width="0.8" />
+            <text x="${mx}" y="${my + 4}" font-family="Arial, sans-serif" font-size="10" font-weight="bold" fill="#222222" text-anchor="middle">${txtPorta}</text>
+          `;
+        }
+      });
+
+      mapNos.forEach(n => {
+        const bg = (n.color && n.color.background) ? n.color.background : '#0066cc';
+        const borda = (n.color && n.color.border) ? n.color.border : '#333333';
+        const corTexto = (n.font && n.font.color) ? n.font.color : '#ffffff';
+        const espessuraBorda = n.borderWidth || 1.5;
+
+        svgCaixas += `
+          <rect x="${n.x - n.w / 2}" y="${n.y - n.h / 2}" width="${n.w}" height="${n.h}" rx="6" fill="${bg}" stroke="${borda}" stroke-width="${espessuraBorda}" />
+          <text x="${n.x}" y="${n.y + 5}" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="${corTexto}" text-anchor="middle">${escaparXml(n.textoLimpo)}</text>
+        `;
+      });
+
+      const nsSvg = 'http://www.w3.org/2000/svg';
+      return `<svg xmlns="${nsSvg}" version="1.1" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" width="${vbW}" height="${vbH}" style="background:#ffffff;">
+        <rect x="${vbX}" y="${vbY}" width="${vbW}" height="${vbH}" fill="#ffffff" />
+        ${svgLinhas}
+        ${svgCaixas}
+        </svg>`;
+    }
+
+    function exportarTopologiaSVG() {
+      fecharTodasGavetas();
+      const svgString = gerarSvgVetorialTopologia();
+      if (!svgString) return alert('Não há elementos na topologia para exportar.');
+
+      const tagFoco = document.getElementById('filtro-tag').value.trim().toUpperCase();
+      const localFiltro = document.getElementById('filtro-local').value.trim().toUpperCase();
+      const sufixo = tagFoco || localFiltro || 'GERAL';
+
+      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Topologia_${sufixo}.svg`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportarTopologiaPDF() {
+      fecharTodasGavetas();
+      const svgString = gerarSvgVetorialTopologia();
+      if (!svgString) return alert('Não há elementos na topologia para exportar.');
+
+      const nomeBase = (BASE_ATIVA && BASE_ATIVA.nome) ? BASE_ATIVA.nome : 'TagMap';
+      const tagFoco = document.getElementById('filtro-tag').value.trim().toUpperCase();
+      const localFiltro = document.getElementById('filtro-local').value.trim().toUpperCase();
+      const dataHora = new Date().toLocaleString('pt-BR');
+
+      let subtituloFiltro = 'Visualização Geral';
+      if (tagFoco) subtituloFiltro = 'Foco na TAG: ' + tagFoco;
+      else if (localFiltro) subtituloFiltro = 'Local: ' + localFiltro;
+
+      const janelaPrint = window.open('', '_blank');
+      if (!janelaPrint) {
+        return alert('Permita pop-ups no navegador para gerar o PDF da topologia.');
+      }
+
+      const doc = janelaPrint.document;
+      doc.open();
+      doc.write('<style>@page{size:1189mm 841mm;margin:15mm}body{font-family:Arial,sans-serif;margin:0;color:#222}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0066cc;padding-bottom:10px;margin-bottom:14px}h1{margin:0;font-size:28px;color:#0066cc}span{font-size:20px;color:#555}.svg-wrap{width:100%;text-align:center}.svg-wrap svg{width:100%;height:auto;max-height:770mm;border:1px solid #ddd}</style>');
+      doc.write('<div class="top"><div><h1>TagMap • ' + escaparXml(nomeBase) + '</h1><span>' + escaparXml(subtituloFiltro) + '</span></div><span>Gerado em: ' + dataHora + '</span></div>');
+      doc.write('<div class="svg-wrap">' + svgString + '</div>');
+      doc.write('<script>window.onload=function(){window.print();}<\/script>');
+      doc.close();
     }
 
     window.addEventListener('online', atualizarStatusUI);

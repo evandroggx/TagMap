@@ -12,6 +12,7 @@
     label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; }
     input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; width: 100%; box-sizing: border-box; }
+    input[readonly], select:disabled { background: #e9ecef !important; color: #555 !important; cursor: not-allowed; font-weight: bold; }
     .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
     .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
     .btn-danger { background: #dc3545; color: #fff; }
@@ -38,7 +39,20 @@
       border-color: #9ec5fe;
       color: #084298;
     }
-    .edit-slot-item input { padding: 8px; font-size: 14px; }
+    .slot-input-row { display: flex; gap: 5px; align-items: center; }
+    .slot-input-row input { flex: 1; min-width: 0; padding: 8px; font-size: 14px; }
+    .btn-pick-porta {
+      padding: 8px 10px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 6px;
+      border: 1px solid #0066cc;
+      background: #e7f1ff;
+      color: #0066cc;
+      cursor: pointer;
+      flex: none;
+    }
+    .btn-pick-porta:active { background: #cfe2ff; }
 
     .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 9999; padding: 16px; box-sizing: border-box; }
     .modal-box { background: #fff; border-radius: 10px; padding: 20px; width: 100%; max-width: 400px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); max-height: 85vh; overflow-y: auto; }
@@ -46,6 +60,7 @@
     .modal-box p { margin: 0 0 14px 0; font-size: 13px; color: #555; }
     .modal-portas-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
     .btn-porta-livre { padding: 12px 8px; background: #0066cc; color: #fff; border: none; border-radius: 6px; font-weight: bold; font-size: 14px; cursor: pointer; text-align: center; }
+    .btn-porta-reservada { padding: 12px 8px; background: #ffc107; color: #000; border: 1px solid #e0a800; border-radius: 6px; font-weight: bold; font-size: 14px; cursor: pointer; text-align: center; }
     .btn-porta-ocupada { padding: 12px 8px; background: #e9ecef; color: #777; border: 1px solid #ccc; border-radius: 6px; font-size: 12px; cursor: not-allowed; text-align: center; }
   </style>
 </head>
@@ -78,6 +93,10 @@
     <div class="row" style="margin-bottom:0;">
       <button class="btn" style="flex:2;" id="btn-salvar-disp" onclick="salvarDispositivo()">Salvar TAG</button>
       <button class="btn btn-sec" style="flex:1; display:none;" id="btn-cancelar-disp" onclick="cancelarEdicaoDisp()">Cancelar</button>
+    </div>
+
+    <div class="row" id="row-excluir-disp" style="margin-top:10px; margin-bottom:0; display:none;">
+      <button type="button" class="btn btn-danger" style="width:100%;" id="btn-excluir-disp" onclick="excluirDispositivoAtual()">🗑️ Excluir TAG</button>
     </div>
   </div>
 
@@ -224,6 +243,30 @@
       return cabo ? cabo.descricao : `Tipo ${idCabo}`;
     }
 
+    function separarTagEPortaInput(texto) {
+      const bruto = String(texto || '').trim().toUpperCase();
+      if (!bruto) return { tag: '', porta: '' };
+      const idx = bruto.indexOf(':');
+      if (idx > 0) {
+        return {
+          tag: bruto.substring(0, idx).trim(),
+          porta: bruto.substring(idx + 1).trim()
+        };
+      }
+      return { tag: bruto, porta: '' };
+    }
+
+    function atualizarBloqueioSelectModelo() {
+      const selMod = document.getElementById('novo-disp-modelo');
+      const inputsCon = Array.from(document.querySelectorAll('.input-conexao-form'));
+      const temConexaoPreenchida = inputsCon.some(inp => inp.value.trim() !== '');
+
+      selMod.disabled = temConexaoPreenchida;
+      selMod.title = temConexaoPreenchida
+        ? 'Para alterar o modelo, deixe todas as portas de conexão vazias.'
+        : '';
+    }
+
     function buscarParaEditarDisp() {
       const termo = document.getElementById('busca-edit-disp').value.trim().toUpperCase();
       const disp = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === termo);
@@ -248,27 +291,33 @@
       }
     }
 
-    function renderizarCamposConexaoForm(conexoesObj = null, direcoesObj = null) {
+    function renderizarCamposConexaoForm(conexoesObj = null, direcoesObj = null, portasDestObj = null) {
       const modeloSel = document.getElementById('novo-disp-modelo').value;
       const container = document.getElementById('container-campos-conexoes');
 
       let mapaConexoes = conexoesObj;
       let mapaDirecoes = direcoesObj;
+      let mapaPortasDest = portasDestObj;
 
       if (!mapaConexoes) {
         mapaConexoes = {};
         mapaDirecoes = {};
+        mapaPortasDest = {};
         const nomeOriginal = document.getElementById('edit-disp-original').value;
         const dispAntigo = nomeOriginal ? db.dispositivos.find(d => d.dispositivo === nomeOriginal) : null;
         if (dispAntigo) {
           if (dispAntigo.conexoes) mapaConexoes = { ...dispAntigo.conexoes };
           if (dispAntigo.direcoes) mapaDirecoes = { ...dispAntigo.direcoes };
+          if (dispAntigo.portasDestino) mapaPortasDest = { ...dispAntigo.portasDestino };
         }
       }
 
       container.innerHTML = '';
       const mod = db.modelos.find(m => m.modelo.trim().toUpperCase() === modeloSel.trim().toUpperCase());
-      if (!mod) return;
+      if (!mod) {
+        atualizarBloqueioSelectModelo();
+        return;
+      }
 
       const qtd = Number(mod.qtd) || 0;
       for (let i = 0; i < qtd; i++) {
@@ -279,7 +328,9 @@
         const dirCustom = (mapaDirecoes && mapaDirecoes[chave]) ? mapaDirecoes[chave].toUpperCase() : '';
         const dirEfetiva = dirCustom || (infoPorta.isSuperior ? 'IN' : 'OUT');
         const isSup = dirEfetiva === 'IN';
-        const val = (mapaConexoes && mapaConexoes[chave]) ? mapaConexoes[chave] : '';
+        const tagDest = (mapaConexoes && mapaConexoes[chave]) ? mapaConexoes[chave] : '';
+        const portaDest = (mapaPortasDest && mapaPortasDest[chave]) ? mapaPortasDest[chave] : '';
+        const valFormatado = tagDest ? (portaDest ? `${tagDest}:${portaDest}` : tagDest) : '';
 
         container.innerHTML += `
           <div class="edit-slot-item">
@@ -289,9 +340,98 @@
                 ${isSup ? '⬆️ Sup' : '⬇️ Inf'}
               </button>
             </div>
-            <input type="text" class="input-conexao-form" data-label="${label}" list="sugestoes-dispositivos" value="${val}" placeholder="Livre" />
+            <div class="slot-input-row">
+              <input type="text" class="input-conexao-form" data-label="${label}" list="sugestoes-dispositivos" value="${valFormatado}" placeholder="Livre" oninput="atualizarBloqueioSelectModelo()" />
+              <button type="button" class="btn-pick-porta" onclick="abrirSeletorPortaCampo(this)" title="Escolher porta da TAG destino">🔌</button>
+            </div>
           </div>`;
       }
+
+      atualizarBloqueioSelectModelo();
+    }
+
+    function abrirSeletorPortaCampo(btn) {
+      const slotItem = btn.closest('.edit-slot-item');
+      const inp = slotItem.querySelector('.input-conexao-form');
+      const labelOrigem = inp.dataset.label.trim();
+      const chaveOrigem = labelOrigem.toUpperCase();
+
+      const nomeOriginal = document.getElementById('edit-disp-original').value;
+      const nomeOrigem = nomeOriginal
+        ? nomeOriginal.trim().toUpperCase()
+        : document.getElementById('novo-disp-nome').value.trim().toUpperCase();
+
+      if (!nomeOrigem) return alert("Preencha primeiro a TAG deste dispositivo antes de selecionar a porta.");
+
+      const { tag: nomeDestino } = separarTagEPortaInput(inp.value);
+      if (!nomeDestino) return alert("Digite ou selecione primeiro a TAG de destino no campo ao lado.");
+
+      const dispDest = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === nomeDestino);
+      if (!dispDest) return alert(`A TAG "${nomeDestino}" não está cadastrada na base (não possui portas configuradas).`);
+
+      const modDest = db.modelos.find(m => m.modelo.trim().toUpperCase() === dispDest.modelo.trim().toUpperCase());
+      if (!modDest || Number(modDest.qtd) === 0) return alert(`O modelo "${dispDest.modelo}" não possui portas configuradas.`);
+
+      const modeloAtual = document.getElementById('novo-disp-modelo').value;
+      const modAtual = db.modelos.find(m => m.modelo.trim().toUpperCase() === modeloAtual.trim().toUpperCase());
+      const itemDescOrigem = (modAtual ? modAtual.descricoes : []).find(d => parsePortaModelo(d).nome.toUpperCase() === chaveOrigem);
+      const tipoCaboOrigem = itemDescOrigem ? parsePortaModelo(itemDescOrigem).tipoCabo : '';
+
+      const qtdPortas = Number(modDest.qtd);
+      const modal = document.getElementById('modal-porta');
+      const lista = document.getElementById('modal-porta-lista');
+      const origemComPorta = `${nomeOrigem}-${labelOrigem}`;
+      const txtCaboOrigem = tipoCaboOrigem ? ` (${obterNomeCabo(tipoCaboOrigem)})` : '';
+
+      document.getElementById('modal-porta-titulo').innerText = `Conectar ${origemComPorta} em qual porta do ${nomeDestino} ?`;
+      document.getElementById('modal-porta-subtitulo').innerText = `Toque na porta livre compatível${txtCaboOrigem}:`;
+      lista.innerHTML = '';
+
+      for (let i = 0; i < qtdPortas; i++) {
+        const infoPorta = parsePortaModelo(modDest.descricoes[i] || `Con ${i + 1}`);
+        const nomePorta = infoPorta.nome;
+        const chavePorta = nomePorta.toUpperCase();
+        const dirPadraoDest = infoPorta.isSuperior ? 'IN' : 'OUT';
+        const dirEfetivaDest = (dispDest.direcoes && dispDest.direcoes[chavePorta] ? dispDest.direcoes[chavePorta] : dirPadraoDest).toUpperCase();
+        const iconeDir = dirEfetivaDest === 'IN' ? '⬆️' : '⬇️';
+        const tipoCaboDest = infoPorta.tipoCabo;
+        const ocupante = (dispDest.conexoes && dispDest.conexoes[chavePorta] || '').trim().toUpperCase();
+        const portaOcupadaPorOrigem = (dispDest.portasDestino && dispDest.portasDestino[chavePorta] || '').trim().toUpperCase();
+        const caboIncompativel = (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest));
+        const jaLigadaNestaMesmaPorta = (ocupante === nomeOrigem && (!portaOcupadaPorOrigem || portaOcupadaPorOrigem === chaveOrigem));
+
+        const btnPorta = document.createElement('button');
+        btnPorta.type = 'button';
+
+        if (caboIncompativel) {
+          btnPorta.className = 'btn-porta-ocupada';
+          btnPorta.disabled = true;
+          btnPorta.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong><br><small style="color:#dc3545;">Incompatível (${obterNomeCabo(tipoCaboDest)})</small>`;
+        } else if (!ocupante || jaLigadaNestaMesmaPorta) {
+          const ehReservaDestaTag = (ocupante === nomeOrigem);
+          btnPorta.className = ehReservaDestaTag ? 'btn-porta-reservada' : 'btn-porta-livre';
+          const infoExtraReserva = ehReservaDestaTag ? ` • Já vinculada a ${nomeOrigem}` : '';
+          btnPorta.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong>` +
+            (tipoCaboDest || infoExtraReserva
+              ? `<br><small style="font-weight:normal; opacity:0.9;">${obterNomeCabo(tipoCaboDest)}${infoExtraReserva}</small>`
+              : '');
+          btnPorta.onclick = () => {
+            modal.style.display = 'none';
+            inp.value = `${dispDest.dispositivo}:${chavePorta}`;
+            atualizarBloqueioSelectModelo();
+          };
+        } else {
+          btnPorta.className = 'btn-porta-ocupada';
+          btnPorta.disabled = true;
+          btnPorta.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong><br><small>Ocupada: ${ocupante}${portaOcupadaPorOrigem ? ':' + portaOcupadaPorOrigem : ''}</small>`;
+        }
+        lista.appendChild(btnPorta);
+      }
+
+      document.getElementById('btn-cancelar-modal-porta').onclick = () => {
+        modal.style.display = 'none';
+      };
+      modal.style.display = 'flex';
     }
 
     function prepararEdicaoDisp(nomeOriginal) {
@@ -299,7 +439,12 @@
       if (!disp) return;
       document.getElementById('titulo-form-disp').innerText = `Editando TAG: ${disp.dispositivo}`;
       document.getElementById('edit-disp-original').value = disp.dispositivo;
-      document.getElementById('novo-disp-nome').value = disp.dispositivo;
+
+      const inpNome = document.getElementById('novo-disp-nome');
+      inpNome.value = disp.dispositivo;
+      inpNome.readOnly = true;
+      inpNome.title = 'O código da TAG não pode ser alterado. Para mudar a TAG, exclua (sem conexões) e crie novamente.';
+
       document.getElementById('novo-disp-modelo').value = disp.modelo;
       document.getElementById('novo-disp-local').value = disp.local;
 
@@ -307,17 +452,27 @@
       for (let i = 0; i < 5; i++) {
         document.getElementById(`novo-disp-desc${i + 1}`).value = d[i] || '';
       }
-      renderizarCamposConexaoForm(disp.conexoes || {}, disp.direcoes || {});
+      renderizarCamposConexaoForm(disp.conexoes || {}, disp.direcoes || {}, disp.portasDestino || {});
       document.getElementById('btn-salvar-disp').innerText = 'Salvar Alterações';
       document.getElementById('btn-cancelar-disp').style.display = 'block';
+      document.getElementById('row-excluir-disp').style.display = 'flex';
       document.getElementById('box-form-disp').scrollIntoView({ behavior: 'smooth' });
     }
 
     function cancelarEdicaoDisp() {
       document.getElementById('titulo-form-disp').innerText = 'Cadastrar Nova TAG';
       document.getElementById('edit-disp-original').value = '';
-      document.getElementById('novo-disp-nome').value = '';
-      document.getElementById('novo-disp-modelo').value = '';
+
+      const inpNome = document.getElementById('novo-disp-nome');
+      inpNome.value = '';
+      inpNome.readOnly = false;
+      inpNome.title = '';
+
+      const selMod = document.getElementById('novo-disp-modelo');
+      selMod.value = '';
+      selMod.disabled = false;
+      selMod.title = '';
+
       document.getElementById('novo-disp-local').value = '';
       for (let i = 1; i <= 5; i++) {
         document.getElementById(`novo-disp-desc${i}`).value = '';
@@ -326,22 +481,82 @@
       document.getElementById('container-campos-conexoes').innerHTML = '';
       document.getElementById('btn-salvar-disp').innerText = 'Salvar TAG';
       document.getElementById('btn-cancelar-disp').style.display = 'none';
+      document.getElementById('row-excluir-disp').style.display = 'none';
+    }
+
+    function excluirDispositivoAtual() {
+      const nomeOriginal = document.getElementById('edit-disp-original').value.trim();
+      if (!nomeOriginal) return;
+
+      const tagUpper = nomeOriginal.toUpperCase();
+      const disp = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === tagUpper);
+      if (!disp) return;
+
+      const portasOcupadasProprias = [];
+      if (disp.conexoes) {
+        Object.keys(disp.conexoes).forEach(porta => {
+          const dest = String(disp.conexoes[porta] || '').trim();
+          if (dest) portasOcupadasProprias.push(`${porta} → ${dest}`);
+        });
+      }
+
+      const referenciasExternas = [];
+      db.dispositivos.forEach(outro => {
+        if (outro.dispositivo.trim().toUpperCase() === tagUpper) return;
+        if (outro.conexoes) {
+          Object.keys(outro.conexoes).forEach(porta => {
+            if (String(outro.conexoes[porta] || '').trim().toUpperCase() === tagUpper) {
+              referenciasExternas.push(`${outro.dispositivo} (porta ${porta})`);
+            }
+          });
+        }
+      });
+
+      if (portasOcupadasProprias.length > 0 || referenciasExternas.length > 0) {
+        let msg = `🚫 EXCLUSÃO BLOQUEADA:\nA TAG "${disp.dispositivo}" possui conexões ativas e não pode ser excluída.\n\n`;
+        if (portasOcupadasProprias.length > 0) {
+          msg += `• Portas conectadas nesta TAG:\n  - ${portasOcupadasProprias.join('\n  - ')}\n\n`;
+        }
+        if (referenciasExternas.length > 0) {
+          msg += `• Referenciada por outras TAGs:\n  - ${referenciasExternas.join('\n  - ')}\n\n`;
+        }
+        msg += `Desconecte todas as portas primeiro, salve e tente excluir novamente.`;
+        return alert(msg);
+      }
+
+      if (!confirm(`Tem certeza que deseja excluir permanentemente a TAG "${disp.dispositivo}"?`)) {
+        return;
+      }
+
+      db.dispositivos = db.dispositivos.filter(d => d.dispositivo.trim().toUpperCase() !== tagUpper);
+      localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+
+      enfileirarAcao({
+        acao: 'excluir_dispositivo',
+        dispositivo: disp.dispositivo
+      });
+
+      cancelarEdicaoDisp();
+      atualizarListas();
+      processarFila();
+      alert(`🗑️ TAG "${disp.dispositivo}" excluída com sucesso!`);
     }
 
     async function salvarDispositivo() {
       const nomeOriginal = document.getElementById('edit-disp-original').value;
-      const dispositivo = document.getElementById('novo-disp-nome').value.trim().toUpperCase();
+      const dispositivo = nomeOriginal
+        ? nomeOriginal.trim().toUpperCase()
+        : document.getElementById('novo-disp-nome').value.trim().toUpperCase();
       const modelo = document.getElementById('novo-disp-modelo').value;
       const local = document.getElementById('novo-disp-local').value.trim().toUpperCase();
       const descricoes = [1, 2, 3, 4, 5].map(i => document.getElementById(`novo-disp-desc${i}`).value.trim());
 
       if (!dispositivo || !modelo) return alert("Preencha a TAG e escolha o modelo.");
 
-      const tagJaExiste = db.dispositivos.some(d =>
-        d.dispositivo.trim().toUpperCase() === dispositivo &&
-        d.dispositivo.trim().toUpperCase() !== nomeOriginal.trim().toUpperCase()
-      );
-      if (tagJaExiste) return alert(`🚫 A TAG "${dispositivo}" já está cadastrada na base!`);
+      if (!nomeOriginal) {
+        const tagJaExiste = db.dispositivos.some(d => d.dispositivo.trim().toUpperCase() === dispositivo);
+        if (tagJaExiste) return alert(`🚫 A TAG "${dispositivo}" já está cadastrada na base!`);
+      }
 
       const modAtual = db.modelos.find(m => m.modelo.trim().toUpperCase() === modelo.trim().toUpperCase());
       const descricoesModAtual = modAtual ? modAtual.descricoes : [];
@@ -378,9 +593,14 @@
         const portaDestAntiga = (dispAntigo && dispAntigo.portasDestino && dispAntigo.portasDestino[chavePorta])
           ? dispAntigo.portasDestino[chavePorta].trim().toUpperCase()
           : '';
-        const valorNovo = inp.value.trim().toUpperCase();
 
-        if (valorAntigo === valorNovo && dirAntigaSalva === dirEscolhida) continue;
+        const parsedNovo = separarTagEPortaInput(inp.value);
+        const valorNovo = parsedNovo.tag;
+        const portaExplicitada = parsedNovo.porta;
+
+        if (valorAntigo === valorNovo && dirAntigaSalva === dirEscolhida && (!portaExplicitada || portaExplicitada === portaDestAntiga)) {
+          continue;
+        }
 
         if (!valorNovo) {
           delete conexoesFinais[chavePorta];
@@ -393,10 +613,30 @@
           continue;
         }
 
+        // Impede auto-conexão na própria TAG
+        if (valorNovo === dispositivo) {
+          alert(`🚫 AUTO-CONEXÃO BLOQUEADA:\nNão é possível conectar a TAG "${dispositivo}" nela mesma (porta ${labelPorta}).`);
+          inp.value = valorAntigo ? (portaDestAntiga ? `${valorAntigo}:${portaDestAntiga}` : valorAntigo) : '';
+          atualizarBloqueioSelectModelo();
+          houveCancelamentoOuBloqueio = true;
+          continue;
+        }
+
+        // Confirmação caso a TAG de destino ainda não esteja cadastrada na base
+        const destinoCadastrado = db.dispositivos.some(d => d.dispositivo.trim().toUpperCase() === valorNovo);
+        if (!destinoCadastrado && valorNovo !== valorAntigo) {
+          const prosseguir = confirm(`⚠️ A TAG "${valorNovo}" (porta ${labelPorta}) ainda não está cadastrada na base.\n\nDeseja vincular assim mesmo?`);
+          if (!prosseguir) {
+            inp.value = valorAntigo ? (portaDestAntiga ? `${valorAntigo}:${portaDestAntiga}` : valorAntigo) : '';
+            atualizarBloqueioSelectModelo();
+            houveCancelamentoOuBloqueio = true;
+            continue;
+          }
+        }
+
         direcoesFinais[chavePorta] = dirEscolhida;
 
-        // Se só mudou a direção (mesmo destino já conectado)
-        if (valorAntigo === valorNovo && dirAntigaSalva !== dirEscolhida) {
+        if (valorAntigo === valorNovo && dirAntigaSalva !== dirEscolhida && (!portaExplicitada || portaExplicitada === portaDestAntiga)) {
           if (dispAntigo) {
             acoesDePortaParaEnviar.push({
               acao: 'editar_porta',
@@ -410,7 +650,9 @@
           continue;
         }
 
-        const resultadoVinculo = await vincularDestinoBidirecional(valorNovo, dispositivo, labelPorta, infoModPorta.tipoCabo, dirEscolhida);
+        const resultadoVinculo = await vincularDestinoBidirecional(
+          valorNovo, dispositivo, labelPorta, infoModPorta.tipoCabo, dirEscolhida, portaExplicitada
+        );
 
         if (resultadoVinculo.sucesso) {
           conexoesFinais[chavePorta] = valorNovo;
@@ -429,11 +671,14 @@
               direcao: dirEscolhida,
               portaDestino: resultadoVinculo.portaDestinoEscolhida || ''
             });
-            if (valorAntigo) desvincularDestinoBidirecional(valorAntigo, dispositivo, portaDestAntiga);
+            if (valorAntigo && (valorAntigo !== valorNovo || (portaDestAntiga && portaDestAntiga !== resultadoVinculo.portaDestinoEscolhida))) {
+              desvincularDestinoBidirecional(valorAntigo, dispositivo, portaDestAntiga);
+            }
           }
           if (resultadoVinculo.acaoDestino) acoesDePortaParaEnviar.push(resultadoVinculo.acaoDestino);
         } else {
-          inp.value = valorAntigo;
+          inp.value = valorAntigo ? (portaDestAntiga ? `${valorAntigo}:${portaDestAntiga}` : valorAntigo) : '';
+          atualizarBloqueioSelectModelo();
           houveCancelamentoOuBloqueio = true;
         }
       }
@@ -462,11 +707,10 @@
 
       if (dispAntigo) {
         const descMudou = JSON.stringify(dispAntigo.descricoes || []) !== JSON.stringify(descricoes);
-        if (dispAntigo.dispositivo !== dispositivo || dispAntigo.modelo !== modelo || dispAntigo.local !== local || descMudou) {
+        if (dispAntigo.modelo !== modelo || dispAntigo.local !== local || descMudou) {
           enfileirarAcao({ acao: 'editar_cabecalho_disp', dispositivoOriginal: nomeOriginal, dispositivo, modelo, local, descricoes });
         }
         acoesDePortaParaEnviar.forEach(acao => enfileirarAcao(acao));
-        dispAntigo.dispositivo = dispositivo;
         dispAntigo.modelo = modelo;
         dispAntigo.local = local;
         dispAntigo.descricoes = descricoes;
@@ -497,13 +741,13 @@
       alert("✔ TAG salva com sucesso!");
     }
 
-    function vincularDestinoBidirecional(nomeDestino, nomeOrigem, portaOrigem = '', tipoCaboOrigem = '', dirOrigem = 'OUT') {
+    function vincularDestinoBidirecional(nomeDestino, nomeOrigem, portaOrigem = '', tipoCaboOrigem = '', dirOrigem = 'OUT', portaPreSelecionada = '') {
       return new Promise((resolve) => {
         const dispDest = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === nomeDestino);
-        if (!dispDest) return resolve({ sucesso: true, portaDestinoEscolhida: '', acaoDestino: null });
+        if (!dispDest) return resolve({ sucesso: true, portaDestinoEscolhida: portaPreSelecionada, acaoDestino: null });
 
         const modDest = db.modelos.find(m => m.modelo.trim().toUpperCase() === dispDest.modelo.trim().toUpperCase());
-        if (!modDest || Number(modDest.qtd) === 0) return resolve({ sucesso: true, portaDestinoEscolhida: '', acaoDestino: null });
+        if (!modDest || Number(modDest.qtd) === 0) return resolve({ sucesso: true, portaDestinoEscolhida: portaPreSelecionada, acaoDestino: null });
 
         const qtdPortas = Number(modDest.qtd);
         if (!dispDest.conexoes) dispDest.conexoes = {};
@@ -511,6 +755,57 @@
         if (!dispDest.direcoes) dispDest.direcoes = {};
 
         const chavePortaOrigem = String(portaOrigem || '').trim().toUpperCase();
+
+        // Se a porta já veio escolhida pelo botão 🔌 ou digitada como TAG:PORTA
+        if (portaPreSelecionada) {
+          let infoEncontrada = null;
+          for (let i = 0; i < qtdPortas; i++) {
+            const p = parsePortaModelo(modDest.descricoes[i] || `Con ${i + 1}`);
+            if (p.nome.toUpperCase() === portaPreSelecionada.toUpperCase()) {
+              infoEncontrada = p;
+              break;
+            }
+          }
+          if (!infoEncontrada) {
+            alert(`🚫 PORTA INVÁLIDA:\nA porta "${portaPreSelecionada}" não existe no modelo "${dispDest.modelo}" de "${nomeDestino}".`);
+            return resolve({ sucesso: false });
+          }
+
+          const chavePortaDest = infoEncontrada.nome.toUpperCase();
+          const tipoCaboDest = infoEncontrada.tipoCabo;
+          const valorAtualDest = (dispDest.conexoes[chavePortaDest] || '').trim().toUpperCase();
+          const portaOcupadaPorOrigem = (dispDest.portasDestino[chavePortaDest] || '').trim().toUpperCase();
+          const dirPadraoDest = infoEncontrada.isSuperior ? 'IN' : 'OUT';
+          const dirEfetivaDest = (dispDest.direcoes[chavePortaDest] || dirPadraoDest).toUpperCase();
+
+          if (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest)) {
+            alert(`🚫 CABOS INCOMPATÍVEIS:\n• ${nomeOrigem} (${portaOrigem}): ${obterNomeCabo(tipoCaboOrigem)}\n• ${nomeDestino} (${infoEncontrada.nome}): ${obterNomeCabo(tipoCaboDest)}`);
+            return resolve({ sucesso: false });
+          }
+
+          const jaLigadaNestaMesmaPorta = (valorAtualDest === nomeOrigem && (!portaOcupadaPorOrigem || portaOcupadaPorOrigem === chavePortaOrigem));
+          if (valorAtualDest && !jaLigadaNestaMesmaPorta) {
+            alert(`🚫 VÍNCULO BLOQUEADO:\nA porta "${infoEncontrada.nome}" de "${nomeDestino}" já está ocupada por "${valorAtualDest}".`);
+            return resolve({ sucesso: false });
+          }
+
+          dispDest.conexoes[chavePortaDest] = nomeOrigem;
+          dispDest.portasDestino[chavePortaDest] = chavePortaOrigem;
+          dispDest.direcoes[chavePortaDest] = dirEfetivaDest;
+
+          return resolve({
+            sucesso: true,
+            portaDestinoEscolhida: chavePortaDest,
+            acaoDestino: {
+              acao: 'editar_porta',
+              dispositivo: dispDest.dispositivo,
+              labelSlot: infoEncontrada.nome,
+              novoValor: nomeOrigem,
+              direcao: dirEfetivaDest,
+              portaDestino: chavePortaOrigem
+            }
+          });
+        }
 
         if (qtdPortas === 1) {
           const infoPorta = parsePortaModelo(modDest.descricoes[0] || 'Con 1');
@@ -551,11 +846,11 @@
 
         const modal = document.getElementById('modal-porta');
         const lista = document.getElementById('modal-porta-lista');
-        const origemFormatada = portaOrigem ? `${nomeOrigem} (${portaOrigem})` : nomeOrigem;
-        const txtCaboOrigem = tipoCaboOrigem ? ` [${obterNomeCabo(tipoCaboOrigem)}]` : '';
+        const origemComPorta = portaOrigem ? `${nomeOrigem}-${portaOrigem}` : nomeOrigem;
+        const txtCaboOrigem = tipoCaboOrigem ? ` (${obterNomeCabo(tipoCaboOrigem)})` : '';
 
-        document.getElementById('modal-porta-titulo').innerText = `Conectar em ${nomeDestino}`;
-        document.getElementById('modal-porta-subtitulo').innerText = `Toque na porta livre compatível para ligar ${origemFormatada}${txtCaboOrigem}:`;
+        document.getElementById('modal-porta-titulo').innerText = `Conectar ${origemComPorta} em qual porta do ${nomeDestino} ?`;
+        document.getElementById('modal-porta-subtitulo').innerText = `Toque na porta livre compatível${txtCaboOrigem}:`;
         lista.innerHTML = '';
 
         for (let i = 0; i < qtdPortas; i++) {
@@ -581,8 +876,13 @@
             btn.disabled = true;
             btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong><br><small style="color:#dc3545;">Incompatível (${obterNomeCabo(tipoCaboDest)})</small>`;
           } else if (!ocupante || jaLigadaNestaMesmaPorta) {
-            btn.className = 'btn-porta-livre';
-            btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong>` + (tipoCaboDest ? `<br><small style="font-weight:normal; opacity:0.9;">${obterNomeCabo(tipoCaboDest)}</small>` : '');
+            const ehReservaDestaTag = (ocupante === nomeOrigem);
+            btn.className = ehReservaDestaTag ? 'btn-porta-reservada' : 'btn-porta-livre';
+            const infoExtraReserva = ehReservaDestaTag ? ` • Já vinculada a ${nomeOrigem}` : '';
+            btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong>` +
+              (tipoCaboDest || infoExtraReserva
+                ? `<br><small style="font-weight:normal; opacity:0.9;">${obterNomeCabo(tipoCaboDest)}${infoExtraReserva}</small>`
+                : '');
             btn.onclick = () => {
               modal.style.display = 'none';
               dispDest.conexoes[chavePorta] = nomeOrigem;

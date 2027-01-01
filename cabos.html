@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gerenciar Cabos / Protocolos - TagMap</title>
+  <title>Gerenciar Tipos de Cabo - TagMap</title>
   <script src="config.js"></script>
   <script src="menu.js"></script>
   <style>
@@ -12,6 +12,7 @@
     label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; }
     input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; width: 100%; box-sizing: border-box; }
+    input[readonly] { background: #e9ecef !important; color: #555 !important; cursor: not-allowed; font-weight: bold; }
     .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
     .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
 
@@ -19,48 +20,52 @@
     .rgb-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px; font-weight: bold; }
     .rgb-row input[type="range"] { flex: 1; padding: 0; margin: 0; }
     .rgb-val { width: 32px; text-align: right; font-family: monospace; }
+
+    .preview-linha-wrap { margin-top: 12px; padding: 14px; background: #f1f3f5; border-radius: 6px; text-align: center; }
+    .preview-linha-fio { height: 6px; border-radius: 3px; margin: 8px auto; width: 85%; background: #0066cc; }
   </style>
 </head>
 <body>
 
   <div class="box">
-    <label>🔌 Selecionar Cabo Cadastrado para Editar:</label>
+    <label>🔌 Buscar Tipo de Cabo para Editar:</label>
     <div class="row" style="margin-bottom:0;">
-      <select id="select-edit-cabo" onchange="prepararEdicaoCabo()">
-        <option value="">Selecione um cabo cadastrado ou crie novo abaixo...</option>
+      <select id="select-edit-cabo" onchange="aoSelecionarCaboEdit()">
+        <option value="">Selecione um tipo de cabo cadastrado...</option>
       </select>
+      <button class="btn btn-sec" onclick="cancelarEdicaoCabo()">Limpar</button>
     </div>
   </div>
 
   <div class="box" id="box-form-cabo" style="margin-bottom:0;">
     <label id="titulo-form-cabo">Cadastrar Novo Tipo de Cabo</label>
-    <input type="hidden" id="edit-cabo-original" />
+    <input type="hidden" id="edit-cabo-id-original" />
+    
     <div class="row">
-      <input type="text" id="novo-cabo-id" readonly style="max-width:95px; background:#e9ecef; color:#555; font-weight:bold; text-align:center;" title="ID gerado automaticamente" />
-      <input type="text" id="novo-cabo-desc" placeholder="Descrição (ex: Fibra Óptica, Profibus DP)" />
+      <input type="text" id="novo-cabo-desc" placeholder="Nome / Descrição (ex: Fibra Óptica, Profibus PA)" oninput="atualizarPreviewCabo()" />
     </div>
 
     <div class="rgb-box">
       <label style="margin-bottom:8px;">Cor da Linha na Topologia (RGB):</label>
       <div class="rgb-row">
         <span style="color:#dc3545; width:16px;">R</span>
-        <input type="range" id="cabo-r" min="0" max="255" value="253" oninput="atualizarPreviewCabo()" />
-        <span class="rgb-val" id="val-cabo-r">253</span>
+        <input type="range" id="rgb-r" min="0" max="255" value="0" oninput="atualizarPreviewCabo()" />
+        <span class="rgb-val" id="val-r">0</span>
       </div>
       <div class="rgb-row">
         <span style="color:#198754; width:16px;">G</span>
-        <input type="range" id="cabo-g" min="0" max="255" value="126" oninput="atualizarPreviewCabo()" />
-        <span class="rgb-val" id="val-cabo-g">126</span>
+        <input type="range" id="rgb-g" min="0" max="255" value="102" oninput="atualizarPreviewCabo()" />
+        <span class="rgb-val" id="val-g">102</span>
       </div>
       <div class="rgb-row">
         <span style="color:#0d6efd; width:16px;">B</span>
-        <input type="range" id="cabo-b" min="0" max="255" value="20" oninput="atualizarPreviewCabo()" />
-        <span class="rgb-val" id="val-cabo-b">20</span>
+        <input type="range" id="rgb-b" min="0" max="255" value="204" oninput="atualizarPreviewCabo()" />
+        <span class="rgb-val" id="val-b">204</span>
       </div>
 
-      <div style="margin-top:10px; text-align:center;">
-        <div id="preview-linha-cabo" style="height:8px; border-radius:4px; background:#fd7e14; margin-bottom:4px;"></div>
-        <small id="preview-texto-cabo" style="font-weight:bold;">#fd7e14</small>
+      <div class="preview-linha-wrap">
+        <div id="preview-cabo-texto" style="font-size:13px; font-weight:bold; color:#333;">EXEMPLO (#0066cc)</div>
+        <div id="preview-cabo-fio" class="preview-linha-fio"></div>
       </div>
     </div>
 
@@ -155,10 +160,7 @@
 
     function sincronizarBase() {
       atualizarStatusUI();
-      atualizarListas();
-      if (!document.getElementById('edit-cabo-original').value) {
-        document.getElementById('novo-cabo-id').value = obterProximoIdCabo();
-      }
+      if (db.tiposCabo && db.tiposCabo.length > 0) atualizarListaCabos();
 
       if (navigator.onLine && filaPendente.length === 0) {
         fetch(API_URL)
@@ -179,7 +181,7 @@
               localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
             }
 
-            atualizarListas();
+            atualizarListaCabos();
             atualizarStatusUI();
           });
       }
@@ -208,112 +210,126 @@
       };
     }
 
-    function obterProximoIdCabo() {
-      const cabos = db.tiposCabo || [];
-      if (cabos.length === 0) return '1';
-      let maior = 0;
-      cabos.forEach(c => {
-        const num = parseInt(String(c.id).trim(), 10);
-        if (!isNaN(num) && num > maior) maior = num;
-      });
-      return String(maior + 1);
-    }
-
     function atualizarPreviewCabo() {
-      const r = document.getElementById('cabo-r').value;
-      const g = document.getElementById('cabo-g').value;
-      const b = document.getElementById('cabo-b').value;
-      document.getElementById('val-cabo-r').innerText = r;
-      document.getElementById('val-cabo-g').innerText = g;
-      document.getElementById('val-cabo-b').innerText = b;
+      const r = document.getElementById('rgb-r').value;
+      const g = document.getElementById('rgb-g').value;
+      const b = document.getElementById('rgb-b').value;
+      const desc = document.getElementById('novo-cabo-desc').value.trim();
+
+      document.getElementById('val-r').innerText = r;
+      document.getElementById('val-g').innerText = g;
+      document.getElementById('val-b').innerText = b;
 
       const hex = rgbParaHex(r, g, b);
-      document.getElementById('preview-linha-cabo').style.background = hex;
-      document.getElementById('preview-texto-cabo').innerText = hex;
+      document.getElementById('preview-cabo-texto').innerText = desc ? `${desc} (${hex})` : `EXEMPLO (${hex})`;
+      document.getElementById('preview-cabo-fio').style.background = hex;
     }
 
-    function prepararEdicaoCabo() {
-      const idSel = document.getElementById('select-edit-cabo').value;
-      if (!idSel) { cancelarEdicaoCabo(); return; }
-      const cabo = (db.tiposCabo || []).find(c => String(c.id) === String(idSel));
+    function atualizarListaCabos() {
+      if (!db.tiposCabo) db.tiposCabo = [];
+      db.tiposCabo.sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }));
+
+      const sel = document.getElementById('select-edit-cabo');
+      const valAtual = sel.value;
+      sel.innerHTML = '<option value="">Selecione um tipo de cabo cadastrado...</option>';
+      db.tiposCabo.forEach(c => {
+        sel.innerHTML += `<option value="${c.id}">${c.descricao} (${c.cor})</option>`;
+      });
+      sel.value = valAtual;
+    }
+
+    function aoSelecionarCaboEdit() {
+      const id = document.getElementById('select-edit-cabo').value;
+      if (!id) {
+        cancelarEdicaoCabo();
+        return;
+      }
+      const cabo = (db.tiposCabo || []).find(c => String(c.id) === String(id));
       if (!cabo) return;
 
-      document.getElementById('titulo-form-cabo').innerText = `Editando Cabo ${cabo.id}`;
-      document.getElementById('edit-cabo-original').value = cabo.id;
-      document.getElementById('novo-cabo-id').value = cabo.id;
-      document.getElementById('novo-cabo-desc').value = cabo.descricao;
+      document.getElementById('titulo-form-cabo').innerText = `Editando Tipo de Cabo (ID ${cabo.id})`;
+      document.getElementById('edit-cabo-id-original').value = cabo.id;
+
+      const inpDesc = document.getElementById('novo-cabo-desc');
+      inpDesc.value = cabo.descricao;
+      inpDesc.readOnly = true;
+      inpDesc.title = 'O nome/descrição do tipo de cabo não pode ser alterado após o cadastro.';
 
       const rgb = hexParaRgb(cabo.cor);
-      document.getElementById('cabo-r').value = rgb.r;
-      document.getElementById('cabo-g').value = rgb.g;
-      document.getElementById('cabo-b').value = rgb.b;
+      document.getElementById('rgb-r').value = rgb.r;
+      document.getElementById('rgb-g').value = rgb.g;
+      document.getElementById('rgb-b').value = rgb.b;
       atualizarPreviewCabo();
+
       document.getElementById('btn-salvar-cabo').innerText = 'Salvar Alterações';
       document.getElementById('btn-cancelar-cabo').style.display = 'block';
     }
 
     function cancelarEdicaoCabo() {
-      document.getElementById('titulo-form-cabo').innerText = 'Cadastrar Novo Tipo de Cabo';
-      document.getElementById('edit-cabo-original').value = '';
-      document.getElementById('novo-cabo-id').value = obterProximoIdCabo();
-      document.getElementById('novo-cabo-desc').value = '';
       document.getElementById('select-edit-cabo').value = '';
-      document.getElementById('cabo-r').value = 253;
-      document.getElementById('cabo-g').value = 126;
-      document.getElementById('cabo-b').value = 20;
+      document.getElementById('titulo-form-cabo').innerText = 'Cadastrar Novo Tipo de Cabo';
+      document.getElementById('edit-cabo-id-original').value = '';
+
+      const inpDesc = document.getElementById('novo-cabo-desc');
+      inpDesc.value = '';
+      inpDesc.readOnly = false;
+      inpDesc.title = '';
+
+      document.getElementById('rgb-r').value = 0;
+      document.getElementById('rgb-g').value = 102;
+      document.getElementById('rgb-b').value = 204;
       atualizarPreviewCabo();
+
       document.getElementById('btn-salvar-cabo').innerText = 'Salvar Tipo de Cabo';
       document.getElementById('btn-cancelar-cabo').style.display = 'none';
     }
 
+    function gerarProximoIdCabo() {
+      if (!db.tiposCabo || db.tiposCabo.length === 0) return '1';
+      let maxId = 0;
+      db.tiposCabo.forEach(c => {
+        const num = parseInt(c.id, 10);
+        if (!isNaN(num) && num > maxId) maxId = num;
+      });
+      return String(maxId + 1);
+    }
+
     function salvarCabo() {
-      const idOriginal = document.getElementById('edit-cabo-original').value;
-      const id = idOriginal ? idOriginal : String(obterProximoIdCabo());
-      const descricao = document.getElementById('novo-cabo-desc').value.trim();
+      const idOriginal = document.getElementById('edit-cabo-id-original').value;
       const cor = rgbParaHex(
-        document.getElementById('cabo-r').value,
-        document.getElementById('cabo-g').value,
-        document.getElementById('cabo-b').value
+        document.getElementById('rgb-r').value,
+        document.getElementById('rgb-g').value,
+        document.getElementById('rgb-b').value
       );
 
-      if (!descricao) return alert("Preencha a descrição do cabo.");
       if (!db.tiposCabo) db.tiposCabo = [];
 
       if (idOriginal) {
         const caboAntigo = db.tiposCabo.find(c => String(c.id) === String(idOriginal));
+        const descOriginal = caboAntigo ? caboAntigo.descricao : document.getElementById('novo-cabo-desc').value.trim();
         if (caboAntigo) {
-          caboAntigo.descricao = descricao;
           caboAntigo.cor = cor;
         }
-        enfileirarAcao({ acao: 'editar_cabo', idOriginal, id, descricao, cor });
+        enfileirarAcao({ acao: 'editar_cabo', idOriginal, id: idOriginal, descricao: descOriginal, cor });
       } else {
-        db.tiposCabo.push({ id, descricao, cor });
-        enfileirarAcao({ acao: 'novo_cabo', id, descricao, cor });
+        const descricao = document.getElementById('novo-cabo-desc').value.trim();
+        if (!descricao) return alert("Preencha o nome/descrição do tipo de cabo.");
+
+        const jaExiste = db.tiposCabo.some(c =>
+          c.descricao.trim().toUpperCase() === descricao.toUpperCase()
+        );
+        if (jaExiste) return alert(`🚫 Já existe um tipo de cabo chamado "${descricao}"!`);
+
+        const novoId = gerarProximoIdCabo();
+        db.tiposCabo.push({ id: novoId, descricao, cor });
+        enfileirarAcao({ acao: 'novo_cabo', id: novoId, descricao, cor });
       }
 
       localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
       cancelarEdicaoCabo();
-      atualizarListas();
+      atualizarListaCabos();
       processarFila();
       alert("✔ Tipo de cabo salvo com sucesso!");
-    }
-
-    function atualizarListas() {
-      if (db.tiposCabo) {
-        db.tiposCabo.sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }));
-      }
-
-      const selCabo = document.getElementById('select-edit-cabo');
-      const valCabo = selCabo.value;
-      selCabo.innerHTML = '<option value="">Selecione um cabo cadastrado ou crie novo abaixo...</option>';
-      (db.tiposCabo || []).forEach(c => {
-        selCabo.innerHTML += `<option value="${c.id}">${c.descricao} (ID ${c.id})</option>`;
-      });
-      selCabo.value = valCabo;
-
-      if (!document.getElementById('edit-cabo-original').value) {
-        document.getElementById('novo-cabo-id').value = obterProximoIdCabo();
-      }
     }
 
     window.addEventListener('online', processarFila);

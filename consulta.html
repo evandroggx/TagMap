@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TagMap - Consultar TAGs</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="config.js"></script>
+  <script src="menu.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fff; margin: 16px; color: #222; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #f8f9fa; margin-bottom: 16px; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; width: 100%; box-sizing: border-box; }
+    .btn { padding: 10px 14px; border: none; border-radius: 6px; background: #0066cc; color: white; font-weight: bold; cursor: pointer; font-size: 14px; }
+    .btn-sec { background: #e9ecef; color: #222; border: 1px solid #ccc; }
+    .btn-warn { background: #ffc107; color: #000; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .info-card { background: #e9ecef; padding: 16px; border-radius: 8px; border: 1px solid #ced4da; margin-bottom: 16px; }
+    .info-card h2 { margin: 0 0 8px 0; font-size: 20px; }
+    .info-card p { margin: 4px 0; font-weight: bold; font-size: 14px; color: #333; }
+    .grid-conexoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .grid-superior { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+    .hierarquia-titulo { font-size: 13px; font-weight: bold; color: #444; text-transform: uppercase; margin: 16px 0 8px 0; padding-bottom: 4px; border-bottom: 2px solid #ddd; }
+    .slot-card { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 8px 4px; text-align: center; }
+    .slot-card span { display: block; font-size: 13px; font-weight: bold; margin-bottom: 6px; color: #444; }
+    .btn-tag { width: 92%; padding: 8px 2px; border: none; border-radius: 5px; background: #0066cc; color: white; font-weight: bold; font-size: 12px; cursor: pointer; }
+    .btn-tag.vazio { background: #6c757d; }
+    .btn-tag.nao-cadastrado { background: #ffc107; color: #000; }
+
+    .autocomplete-wrapper { position: relative; flex: 1; }
+    .lista-sugestoes-custom {
+      position: absolute; top: 100%; left: 0; right: 0;
+      background: #fff; border: 1px solid #ccc; border-top: none;
+      border-radius: 0 0 8px 8px; max-height: 240px; overflow-y: auto;
+      z-index: 1000; box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    }
+    .sugestao-item { padding: 10px 12px; border-bottom: 1px solid #eee; cursor: pointer; }
+    .sugestao-item:active, .sugestao-item:hover { background: #e9ecef; }
+    .sugestao-item strong { color: #0066cc; font-size: 15px; display: block; }
+    .sugestao-item small { color: #555; font-size: 12px; display: block; margin-top: 2px; }
+  </style>
+</head>
+<body>
+
+  <div id="loading" style="text-align:center; padding: 20px; display:none;">Sincronizando base de dados...</div>
+
+  <div id="tela-consultar">
+    <div class="box">
+      <label>TAG ou Descrição:</label>
+      <div class="row" style="margin-bottom:0;">
+        <div class="autocomplete-wrapper">
+          <input type="text" id="busca" placeholder="Digite TAG, local ou descrição..." oninput="aoDigitarBusca()" onfocus="aoDigitarBusca()" autocomplete="off" />
+          <div id="dropdown-sugestoes" class="lista-sugestoes-custom" style="display:none;"></div>
+        </div>
+        <button class="btn btn-sec" onclick="limparBusca()">Limpar</button>
+      </div>
+    </div>
+
+    <div id="resultado" style="display:none;">
+      <div class="info-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <h2 id="res-nome" style="margin:0; flex:1;"></h2>
+          <button class="btn btn-sm" onclick="atalhoVerNaTopologia()">Topologia</button>
+          <button class="btn btn-warn btn-sm" id="btn-atalho-editar-tag" onclick="atalhoEditarDispositivoAtual()">Editar</button>
+        </div>
+        <p>MODELO: <span id="res-modelo"></span></p>
+        <p>LOCAL: <span id="res-local"></span></p>
+        <div id="res-descricoes" style="margin-top:8px; font-size:13px; color:#333;"></div>
+      </div>
+
+      <div id="secao-superior" style="display:none;">
+        <div class="hierarquia-titulo">⬆️ Entradas (Conexões Superiores)</div>
+        <div class="grid-superior" id="grid-slots-sup"></div>
+      </div>
+
+      <div id="secao-inferior" style="display:none;">
+        <div class="hierarquia-titulo">⬇️ Saídas (Conexões Inferiores)</div>
+        <div class="grid-conexoes" id="grid-slots-inf"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let db = JSON.parse(localStorage.getItem(CHAVE_DB_CACHE)) || { nomeBase: '', dispositivos: [], modelos: [], usuarios: [], tiposCabo: [] };
+    let filaPendente = JSON.parse(localStorage.getItem(CHAVE_FILA_SYNC)) || [];
+    let usuarioLogado = JSON.parse(localStorage.getItem(CHAVE_USUARIO)) || null;
+
+    if (!API_URL || !BASE_ATIVA || !usuarioLogado) {
+      window.location.href = 'index.html';
+    }
+
+    function usuarioTemAlgumaEdicao(u) {
+      if (!u) return false;
+      return !!(u.editaTags || u.editaModelos || u.editaCabos || u.adminUsuarios || u.importExport);
+    }
+
+    function atualizarStatusUI() {
+      const barra = document.getElementById('barra-status');
+      const txtRede = document.getElementById('texto-rede');
+      const badgeUser = document.getElementById('badge-usuario');
+      const btnDrawer = document.getElementById('btn-abrir-drawer');
+      if (!barra) return;
+
+      if (!navigator.onLine) {
+        barra.style.background = '#dc3545';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Offline (${filaPendente.length} pend.)`;
+      } else if (filaPendente.length > 0) {
+        barra.style.background = '#ffc107';
+        barra.style.color = '#000';
+        txtRede.innerText = `Sincronizando (${filaPendente.length})...`;
+      } else {
+        barra.style.background = '#198754';
+        barra.style.color = '#fff';
+        txtRede.innerText = `Online • ${BASE_ATIVA.nome}`;
+      }
+
+      if (usuarioLogado) {
+        if (badgeUser) badgeUser.innerText = `👤 ${usuarioLogado.nome}`;
+        if (btnDrawer) btnDrawer.style.display = 'inline-block';
+        const drawerBase = document.getElementById('drawer-nome-base');
+        if (drawerBase) drawerBase.innerText = BASE_ATIVA.nome;
+
+        const podeAbrirEdicao = usuarioTemAlgumaEdicao(usuarioLogado);
+        const navEd = document.getElementById('nav-edicao');
+        if (navEd) navEd.style.display = podeAbrirEdicao ? 'flex' : 'none';
+        document.getElementById('btn-atalho-editar-tag').style.display = usuarioLogado.editaTags ? 'inline-block' : 'none';
+
+        const bTags = document.getElementById('menu-btn-tags');
+        const bMod = document.getElementById('menu-btn-modelos');
+        const bCab = document.getElementById('menu-btn-cabos');
+        const bUsr = document.getElementById('menu-btn-usuarios');
+        const bImp = document.getElementById('menu-btn-import');
+        if (bTags) bTags.style.display = usuarioLogado.editaTags ? 'flex' : 'none';
+        if (bMod) bMod.style.display = usuarioLogado.editaModelos ? 'flex' : 'none';
+        if (bCab) bCab.style.display = usuarioLogado.editaCabos ? 'flex' : 'none';
+        if (bUsr) bUsr.style.display = usuarioLogado.adminUsuarios ? 'flex' : 'none';
+        if (bImp) bImp.style.display = usuarioLogado.importExport ? 'flex' : 'none';
+      }
+    }
+
+    function gerenciarSessao() {
+      if (usuarioLogado && confirm(`Deseja sair da conta de ${usuarioLogado.nome}?`)) {
+        localStorage.removeItem(CHAVE_USUARIO);
+        window.location.href = 'index.html';
+      }
+    }
+
+    async function processarFila() {
+      if (!API_URL || !navigator.onLine || filaPendente.length === 0) {
+        atualizarStatusUI();
+        return;
+      }
+      atualizarStatusUI();
+      while (filaPendente.length > 0) {
+        const item = filaPendente[0];
+        try {
+          const resp = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(item)
+          });
+          const resJson = await resp.json();
+          if (resJson.status === 'erro') {
+            alert(`⚠️ Ação recusada pelo servidor: ${resJson.mensagem}`);
+          }
+          filaPendente.shift();
+          localStorage.setItem(CHAVE_FILA_SYNC, JSON.stringify(filaPendente));
+        } catch (err) {
+          break;
+        }
+      }
+      carregarBanco();
+    }
+
+    function carregarBanco(dispositivoParaAbrir = null) {
+      atualizarStatusUI();
+
+      if (db.dispositivos.length === 0) {
+        document.getElementById('loading').style.display = 'block';
+      } else if (dispositivoParaAbrir) {
+        document.getElementById('busca').value = dispositivoParaAbrir;
+        buscarDispositivo();
+      }
+
+      if (navigator.onLine && filaPendente.length === 0) {
+        fetch(API_URL)
+          .then(res => res.json())
+          .then(dados => {
+            db = dados;
+            localStorage.setItem(CHAVE_DB_CACHE, JSON.stringify(db));
+
+            if (dados.nomeBase && String(dados.nomeBase).trim() !== '' && BASE_ATIVA.nome !== String(dados.nomeBase).trim()) {
+              BASE_ATIVA.nome = String(dados.nomeBase).trim();
+              salvarOuAtualizarBase(BASE_ATIVA.nome, API_URL);
+            }
+
+            document.getElementById('loading').style.display = 'none';
+
+            const updatedMe = (db.usuarios || []).find(u => u.usuario.toLowerCase() === usuarioLogado.usuario.toLowerCase());
+            if (updatedMe) {
+              usuarioLogado = updatedMe;
+              localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
+            } else {
+              localStorage.removeItem(CHAVE_USUARIO);
+              alert("⚠️ Seu usuário foi removido pelo administrador.");
+              window.location.href = 'index.html';
+              return;
+            }
+            atualizarStatusUI();
+
+            if (dispositivoParaAbrir) {
+              document.getElementById('busca').value = dispositivoParaAbrir;
+              buscarDispositivo();
+            } else if (document.getElementById('busca').value.trim()) {
+              buscarDispositivo();
+            }
+          })
+          .catch(() => {
+            document.getElementById('loading').style.display = 'none';
+            atualizarStatusUI();
+          });
+      } else {
+        document.getElementById('loading').style.display = 'none';
+      }
+    }
+
+    function parsePortaModelo(textoBruto) {
+      const partes = String(textoBruto || '').split(':');
+      const nome = partes[0].trim();
+      const dir = (partes[1] || 'OUT').trim().toUpperCase();
+      return { nome, isSuperior: (dir === 'IN' || dir === 'SUP' || dir === 'UP') };
+    }
+
+    function aoDigitarBusca() {
+      const input = document.getElementById('busca');
+      const termo = input.value.trim().toUpperCase();
+      const dropdown = document.getElementById('dropdown-sugestoes');
+      buscarDispositivo();
+
+      if (!termo) { dropdown.style.display = 'none'; return; }
+
+      const filtrados = db.dispositivos.filter(d => {
+        const matchTag = d.dispositivo.toUpperCase().includes(termo);
+        const matchLocal = (d.local || '').toUpperCase().includes(termo);
+        const matchModelo = (d.modelo || '').toUpperCase().includes(termo);
+        const matchDesc = (d.descricoes || []).some(desc => (desc || '').toUpperCase().includes(termo));
+        return matchTag || matchLocal || matchModelo || matchDesc;
+      });
+
+      if (filtrados.length === 1 && filtrados[0].dispositivo.toUpperCase() === termo) {
+        dropdown.style.display = 'none'; return;
+      }
+
+      if (filtrados.length === 0) {
+        dropdown.innerHTML = '<div class="sugestao-item"><small>Nenhuma TAG encontrada.</small></div>';
+        dropdown.style.display = 'block'; return;
+      }
+
+      dropdown.innerHTML = '';
+      filtrados.slice(0, 30).forEach(d => {
+        const textosDesc = (d.descricoes || []).filter(txt => txt && txt.trim() !== '').join(' | ');
+        const subtitulo = textosDesc ? `${d.modelo} • ${d.local} • ${textosDesc}` : `${d.modelo} • ${d.local}`;
+        const div = document.createElement('div');
+        div.className = 'sugestao-item';
+        div.innerHTML = `<strong>${d.dispositivo}</strong><small>${subtitulo}</small>`;
+        div.onclick = () => selecionarSugestao(d.dispositivo);
+        dropdown.appendChild(div);
+      });
+      dropdown.style.display = 'block';
+    }
+
+    function selecionarSugestao(nomeTag) {
+      document.getElementById('busca').value = nomeTag;
+      document.getElementById('dropdown-sugestoes').style.display = 'none';
+      buscarDispositivo();
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.autocomplete-wrapper')) {
+        const drop = document.getElementById('dropdown-sugestoes');
+        if (drop) drop.style.display = 'none';
+      }
+    });
+
+    function buscarDispositivo() {
+      const termo = document.getElementById('busca').value.trim().toUpperCase();
+      const disp = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === termo);
+      const divRes = document.getElementById('resultado');
+
+      if (!disp) { divRes.style.display = 'none'; return; }
+
+      const mod = db.modelos.find(m => m.modelo.trim().toUpperCase() === disp.modelo.trim().toUpperCase());
+      const qtdSlots = mod ? Number(mod.qtd) : 0;
+      const descricoes = mod ? mod.descricoes : [];
+
+      divRes.style.display = 'block';
+      document.getElementById('res-nome').innerText = disp.dispositivo;
+      document.getElementById('res-modelo').innerText = disp.modelo;
+      document.getElementById('res-local').innerText = disp.local;
+
+      const divDesc = document.getElementById('res-descricoes');
+      const listaDescPreenchidas = (disp.descricoes || []).filter(d => d && d.trim() !== '');
+      divDesc.innerHTML = listaDescPreenchidas.map((txt, i) => `<div><strong>DESC ${i + 1}:</strong> ${txt}</div>`).join('');
+
+      const gridSup = document.getElementById('grid-slots-sup');
+      const gridInf = document.getElementById('grid-slots-inf');
+      gridSup.innerHTML = ''; gridInf.innerHTML = '';
+      let temSup = false, temInf = false;
+
+      for (let i = 0; i < qtdSlots; i++) {
+        const infoPorta = parsePortaModelo(descricoes[i] || `Con ${i + 1}`);
+        const labelSlot = infoPorta.nome;
+        const chavePorta = labelSlot.toUpperCase();
+        const dirCustom = (disp.direcoes && disp.direcoes[chavePorta]) ? disp.direcoes[chavePorta].toUpperCase() : '';
+        const isSupFinal = dirCustom ? (dirCustom === 'IN') : infoPorta.isSuperior;
+
+        const valorAtual = (disp.conexoes && disp.conexoes[chavePorta]) ? disp.conexoes[chavePorta].trim() : '';
+        const destUpper = valorAtual.toUpperCase();
+
+        const dispDestObj = valorAtual
+          ? db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === destUpper)
+          : null;
+
+        let portaNoDestino = (disp.portasDestino && disp.portasDestino[chavePorta])
+          ? disp.portasDestino[chavePorta].trim()
+          : '';
+
+        if (!portaNoDestino && dispDestObj && dispDestObj.conexoes) {
+          portaNoDestino = Object.keys(dispDestObj.conexoes).find(
+            k => (dispDestObj.conexoes[k] || '').trim().toUpperCase() === disp.dispositivo.trim().toUpperCase()
+          ) || '';
+        }
+
+        const textoBotao = valorAtual
+          ? (portaNoDestino ? `${valorAtual}:${portaNoDestino}` : valorAtual)
+          : 'LIVRE';
+
+        let classeExtra = !valorAtual ? 'vazio' : (!dispDestObj ? 'nao-cadastrado' : '');
+        const acaoClique = valorAtual ? `onclick="abrirDispositivoVinculado('${valorAtual}')"` : 'disabled style="cursor:default; opacity:0.7;"';
+
+        const cardHTML = `<div class="slot-card"><span>${labelSlot}</span><button class="btn-tag ${classeExtra}" ${acaoClique}>${textoBotao}</button></div>`;
+        if (isSupFinal) { gridSup.innerHTML += cardHTML; temSup = true; }
+        else { gridInf.innerHTML += cardHTML; temInf = true; }
+      }
+
+      document.getElementById('secao-superior').style.display = temSup ? 'block' : 'none';
+      document.getElementById('secao-inferior').style.display = temInf ? 'block' : 'none';
+    }
+
+    function limparBusca() {
+      document.getElementById('busca').value = '';
+      document.getElementById('dropdown-sugestoes').style.display = 'none';
+      document.getElementById('resultado').style.display = 'none';
+    }
+
+    function atalhoVerNaTopologia() {
+      const nomeAtual = document.getElementById('res-nome').innerText.trim();
+      if (nomeAtual) window.location.href = `topologia.html?tag=${encodeURIComponent(nomeAtual)}`;
+    }
+
+    function atalhoEditarDispositivoAtual() {
+      const nomeAtual = document.getElementById('res-nome').innerText.trim();
+      if (nomeAtual) window.location.href = `tags.html?tag=${encodeURIComponent(nomeAtual)}`;
+    }
+
+    function abrirDispositivoVinculado(nomeDispositivo) {
+      const existe = db.dispositivos.some(d => d.dispositivo.trim().toUpperCase() === nomeDispositivo.toUpperCase());
+      if (!existe) {
+        if (usuarioLogado && usuarioLogado.editaTags) {
+          if (confirm(`A TAG "${nomeDispositivo}" não está cadastrada. Deseja cadastrá-la agora?`)) {
+            window.location.href = `tags.html?tag=${encodeURIComponent(nomeDispositivo)}&novo=1`;
+          }
+        } else {
+          alert(`A TAG "${nomeDispositivo}" ainda não está cadastrada na base.`);
+        }
+        return;
+      }
+      document.getElementById('busca').value = nomeDispositivo;
+      buscarDispositivo();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    window.addEventListener('online', processarFila);
+    window.addEventListener('offline', atualizarStatusUI);
+
+    const paramsUrl = new URLSearchParams(window.location.search);
+    const tagDaUrl = paramsUrl.get('tag');
+    if (tagDaUrl) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    if (navigator.onLine && filaPendente.length > 0) {
+      processarFila();
+    } else {
+      carregarBanco(tagDaUrl);
+    }
+  </script>
+</body>
+</html>

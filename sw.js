@@ -1,54 +1,55 @@
-const CACHE_NAME = 'tagmap-v2.41';
+const CACHE_NAME = 'tagmap-v2.0';
 const ASSETS = [
   './',
-  './config.js',
-  './menu.js',
   './index.html',
+  './consulta.html',
   './topologia.html',
   './tags.html',
   './modelos.html',
   './cabos.html',
-  './usuarios.html',
   './import-export.html',
+  './usuarios.html',
   './ajuda.html',
-  './vis-network.min.js',
-  './xlsx.full.min.js',
+  './config.js',
+  './menu.js',
   './manifest.json',
-  './icone-512.png'
+  './icone-512.png',
+  './vis-network.min.js',
+  './xlsx.full.min.js'
 ];
 
-self.addEventListener('install', (e) => {
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
-});
-
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      );
-    }).then(() => self.clients.claim())
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
   );
+  self.skipWaiting();
 });
 
-self.addEventListener('fetch', (e) => {
-  if (e.request.url.includes('script.google.com') || e.request.method !== 'GET') {
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', event => {
+  // Não intercepta requisições para o Google Apps Script (API)
+  if (event.request.url.includes('https://google.com') || event.request.url.includes('https://googleusercontent.com')) {
     return;
   }
 
-  e.respondWith(
-    fetch(e.request)
-      .then((networkResponse) => {
-        const responseClone = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(e.request, responseClone);
-        });
-        return networkResponse;
+  // Estratégia Network-First com fallback para o Cache offline
+  event.respondWith(
+    fetch(event.request)
+      .then(response => {
+        if (response && response.status === 200 && event.request.method === 'GET') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+        }
+        return response;
       })
-      .catch(async () => {
-        const cached = await caches.match(e.request);
-        return cached || Response.error();
-      })
+      .catch(() => caches.match(event.request))
   );
 });
