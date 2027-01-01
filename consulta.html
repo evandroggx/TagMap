@@ -231,7 +231,8 @@
       const partes = String(textoBruto || '').split(':');
       const nome = partes[0].trim();
       const dir = (partes[1] || 'OUT').trim().toUpperCase();
-      return { nome, isSuperior: (dir === 'IN' || dir === 'SUP' || dir === 'UP') };
+      const tipoCabo = (partes[2] || '').trim();
+      return { nome, isSuperior: (dir === 'IN' || dir === 'SUP' || dir === 'UP'), tipoCabo };
     }
 
     function aoDigitarBusca() {
@@ -317,6 +318,15 @@
         const dirCustom = (disp.direcoes && disp.direcoes[chavePorta]) ? disp.direcoes[chavePorta].toUpperCase() : '';
         const isSupFinal = dirCustom ? (dirCustom === 'IN') : infoPorta.isSuperior;
 
+        const idCaboEfetivo = (disp.cabosCustom && disp.cabosCustom[chavePorta])
+          ? disp.cabosCustom[chavePorta]
+          : infoPorta.tipoCabo;
+        const caboObj = idCaboEfetivo
+          ? (db.tiposCabo || []).find(c => String(c.id).trim() === String(idCaboEfetivo).trim())
+          : null;
+        const corCabo = caboObj && caboObj.cor ? caboObj.cor : '#ddd';
+        const nomeCabo = caboObj ? caboObj.descricao : '';
+
         const valorAtual = (disp.conexoes && disp.conexoes[chavePorta]) ? disp.conexoes[chavePorta].trim() : '';
         const destUpper = valorAtual.toUpperCase();
 
@@ -340,8 +350,10 @@
 
         let classeExtra = !valorAtual ? 'vazio' : (!dispDestObj ? 'nao-cadastrado' : '');
         const acaoClique = valorAtual ? `onclick="abrirDispositivoVinculado('${valorAtual}')"` : 'disabled style="cursor:default; opacity:0.7;"';
+        const bordaCabo = idCaboEfetivo ? `style="border-top: 3px solid ${corCabo};"` : '';
+        const tagCaboHtml = nomeCabo ? `<small style="display:block; font-size:11px; color:#555; margin-top:4px;">${nomeCabo}</small>` : '';
 
-        const cardHTML = `<div class="slot-card"><span>${labelSlot}</span><button class="btn-tag ${classeExtra}" ${acaoClique}>${textoBotao}</button></div>`;
+        const cardHTML = `<div class="slot-card" ${bordaCabo}><span>${labelSlot}</span><button class="btn-tag ${classeExtra}" ${acaoClique}>${textoBotao}</button>${tagCaboHtml}</div>`;
         if (isSupFinal) { gridSup.innerHTML += cardHTML; temSup = true; }
         else { gridInf.innerHTML += cardHTML; temInf = true; }
       }

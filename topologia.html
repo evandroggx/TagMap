@@ -578,7 +578,10 @@
           const infoPortaOrigem = itemDesc ? parsePortaModelo(itemDesc) : { isSuperior: false, tipoCabo: '' };
           const dirCustomOrigem = (disp.direcoes && disp.direcoes[portaOrigem]) ? disp.direcoes[portaOrigem].toUpperCase() : '';
           const isPortaSuperior = dirCustomOrigem ? (dirCustomOrigem === 'IN') : infoPortaOrigem.isSuperior;
-          let idCaboLinha = infoPortaOrigem.tipoCabo;
+
+          let idCaboLinha = (disp.cabosCustom && disp.cabosCustom[portaOrigem])
+            ? disp.cabosCustom[portaOrigem]
+            : infoPortaOrigem.tipoCabo;
 
           const dispDestObj = db.dispositivos.find(d => d.dispositivo.trim().toUpperCase() === destino);
 
@@ -593,9 +596,13 @@
           }
 
           if (!idCaboLinha && dispDestObj && portaDestino) {
-            const modDestObj = db.modelos.find(m => m.modelo.trim().toUpperCase() === dispDestObj.modelo.trim().toUpperCase());
-            const itemDescDest = (modDestObj ? modDestObj.descricoes : []).find(d => parsePortaModelo(d).nome.toUpperCase() === portaDestino);
-            if (itemDescDest) idCaboLinha = parsePortaModelo(itemDescDest).tipoCabo;
+            if (dispDestObj.cabosCustom && dispDestObj.cabosCustom[portaDestino]) {
+              idCaboLinha = dispDestObj.cabosCustom[portaDestino];
+            } else {
+              const modDestObj = db.modelos.find(m => m.modelo.trim().toUpperCase() === dispDestObj.modelo.trim().toUpperCase());
+              const itemDescDest = (modDestObj ? modDestObj.descricoes : []).find(d => parsePortaModelo(d).nome.toUpperCase() === portaDestino);
+              if (itemDescDest) idCaboLinha = parsePortaModelo(itemDescDest).tipoCabo;
+            }
           }
 
           const chaveFiltroCabo = idCaboLinha ? String(idCaboLinha).trim() : 'PADRAO';

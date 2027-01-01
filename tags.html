@@ -39,7 +39,7 @@
       border-color: #9ec5fe;
       color: #084298;
     }
-    .slot-input-row { display: flex; gap: 5px; align-items: center; }
+    .slot-input-row { display: flex; gap: 5px; align-items: center; margin-bottom: 5px; }
     .slot-input-row input { flex: 1; min-width: 0; padding: 8px; font-size: 14px; }
     .btn-pick-porta {
       padding: 8px 10px;
@@ -53,6 +53,15 @@
       flex: none;
     }
     .btn-pick-porta:active { background: #cfe2ff; }
+    .select-cabo-porta {
+      width: 100%;
+      padding: 5px 6px;
+      font-size: 12px !important;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      background: #f8f9fa;
+      color: #333;
+    }
 
     .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 9999; padding: 16px; box-sizing: border-box; }
     .modal-box { background: #fff; border-radius: 10px; padding: 20px; width: 100%; max-width: 400px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); max-height: 85vh; overflow-y: auto; }
@@ -291,24 +300,39 @@
       }
     }
 
-    function renderizarCamposConexaoForm(conexoesObj = null, direcoesObj = null, portasDestObj = null) {
+    function montarOpcoesCaboSlot(idSelecionado = '') {
+      const cabos = (db.tiposCabo || [])
+        .slice()
+        .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }));
+      let html = `<option value="" ${!idSelecionado ? 'selected' : ''}>Cabo: Padrão</option>`;
+      cabos.forEach(c => {
+        const sel = String(c.id).trim() === String(idSelecionado).trim() ? 'selected' : '';
+        html += `<option value="${c.id}" ${sel}>Cabo: ${c.descricao}</option>`;
+      });
+      return html;
+    }
+
+    function renderizarCamposConexaoForm(conexoesObj = null, direcoesObj = null, portasDestObj = null, cabosCustomObj = null) {
       const modeloSel = document.getElementById('novo-disp-modelo').value;
       const container = document.getElementById('container-campos-conexoes');
 
       let mapaConexoes = conexoesObj;
       let mapaDirecoes = direcoesObj;
       let mapaPortasDest = portasDestObj;
+      let mapaCabosCustom = cabosCustomObj;
 
       if (!mapaConexoes) {
         mapaConexoes = {};
         mapaDirecoes = {};
         mapaPortasDest = {};
+        mapaCabosCustom = {};
         const nomeOriginal = document.getElementById('edit-disp-original').value;
         const dispAntigo = nomeOriginal ? db.dispositivos.find(d => d.dispositivo === nomeOriginal) : null;
         if (dispAntigo) {
           if (dispAntigo.conexoes) mapaConexoes = { ...dispAntigo.conexoes };
           if (dispAntigo.direcoes) mapaDirecoes = { ...dispAntigo.direcoes };
           if (dispAntigo.portasDestino) mapaPortasDest = { ...dispAntigo.portasDestino };
+          if (dispAntigo.cabosCustom) mapaCabosCustom = { ...dispAntigo.cabosCustom };
         }
       }
 
@@ -331,6 +355,9 @@
         const tagDest = (mapaConexoes && mapaConexoes[chave]) ? mapaConexoes[chave] : '';
         const portaDest = (mapaPortasDest && mapaPortasDest[chave]) ? mapaPortasDest[chave] : '';
         const valFormatado = tagDest ? (portaDest ? `${tagDest}:${portaDest}` : tagDest) : '';
+        const caboEfetivo = (mapaCabosCustom && mapaCabosCustom[chave] !== undefined && mapaCabosCustom[chave] !== '')
+          ? mapaCabosCustom[chave]
+          : infoPorta.tipoCabo;
 
         container.innerHTML += `
           <div class="edit-slot-item">
@@ -344,6 +371,7 @@
               <input type="text" class="input-conexao-form" data-label="${label}" list="sugestoes-dispositivos" value="${valFormatado}" placeholder="Livre" oninput="atualizarBloqueioSelectModelo()" />
               <button type="button" class="btn-pick-porta" onclick="abrirSeletorPortaCampo(this)" title="Escolher porta da TAG destino">🔌</button>
             </div>
+            <select class="select-cabo-porta" data-label="${label}" title="Tipo de cabo desta conexão">${montarOpcoesCaboSlot(caboEfetivo)}</select>
           </div>`;
       }
 
@@ -353,8 +381,10 @@
     function abrirSeletorPortaCampo(btn) {
       const slotItem = btn.closest('.edit-slot-item');
       const inp = slotItem.querySelector('.input-conexao-form');
+      const selCabo = slotItem.querySelector('.select-cabo-porta');
       const labelOrigem = inp.dataset.label.trim();
       const chaveOrigem = labelOrigem.toUpperCase();
+      const tipoCaboOrigem = selCabo ? selCabo.value.trim() : '';
 
       const nomeOriginal = document.getElementById('edit-disp-original').value;
       const nomeOrigem = nomeOriginal
@@ -371,11 +401,6 @@
 
       const modDest = db.modelos.find(m => m.modelo.trim().toUpperCase() === dispDest.modelo.trim().toUpperCase());
       if (!modDest || Number(modDest.qtd) === 0) return alert(`O modelo "${dispDest.modelo}" não possui portas configuradas.`);
-
-      const modeloAtual = document.getElementById('novo-disp-modelo').value;
-      const modAtual = db.modelos.find(m => m.modelo.trim().toUpperCase() === modeloAtual.trim().toUpperCase());
-      const itemDescOrigem = (modAtual ? modAtual.descricoes : []).find(d => parsePortaModelo(d).nome.toUpperCase() === chaveOrigem);
-      const tipoCaboOrigem = itemDescOrigem ? parsePortaModelo(itemDescOrigem).tipoCabo : '';
 
       const qtdPortas = Number(modDest.qtd);
       const modal = document.getElementById('modal-porta');
@@ -394,7 +419,7 @@
         const dirPadraoDest = infoPorta.isSuperior ? 'IN' : 'OUT';
         const dirEfetivaDest = (dispDest.direcoes && dispDest.direcoes[chavePorta] ? dispDest.direcoes[chavePorta] : dirPadraoDest).toUpperCase();
         const iconeDir = dirEfetivaDest === 'IN' ? '⬆️' : '⬇️';
-        const tipoCaboDest = infoPorta.tipoCabo;
+        const tipoCaboDest = (dispDest.cabosCustom && dispDest.cabosCustom[chavePorta]) ? dispDest.cabosCustom[chavePorta] : infoPorta.tipoCabo;
         const ocupante = (dispDest.conexoes && dispDest.conexoes[chavePorta] || '').trim().toUpperCase();
         const portaOcupadaPorOrigem = (dispDest.portasDestino && dispDest.portasDestino[chavePorta] || '').trim().toUpperCase();
         const caboIncompativel = (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest));
@@ -418,6 +443,9 @@
           btnPorta.onclick = () => {
             modal.style.display = 'none';
             inp.value = `${dispDest.dispositivo}:${chavePorta}`;
+            if (!tipoCaboOrigem && tipoCaboDest && selCabo) {
+              selCabo.value = tipoCaboDest;
+            }
             atualizarBloqueioSelectModelo();
           };
         } else {
@@ -452,7 +480,7 @@
       for (let i = 0; i < 5; i++) {
         document.getElementById(`novo-disp-desc${i + 1}`).value = d[i] || '';
       }
-      renderizarCamposConexaoForm(disp.conexoes || {}, disp.direcoes || {}, disp.portasDestino || {});
+      renderizarCamposConexaoForm(disp.conexoes || {}, disp.direcoes || {}, disp.portasDestino || {}, disp.cabosCustom || {});
       document.getElementById('btn-salvar-disp').innerText = 'Salvar Alterações';
       document.getElementById('btn-cancelar-disp').style.display = 'block';
       document.getElementById('row-excluir-disp').style.display = 'flex';
@@ -566,11 +594,17 @@
         mapaDirecoesForm[btn.dataset.label.trim().toUpperCase()] = btn.dataset.dir;
       });
 
+      const mapaCabosForm = {};
+      document.querySelectorAll('.select-cabo-porta').forEach(sel => {
+        mapaCabosForm[sel.dataset.label.trim().toUpperCase()] = sel.value.trim();
+      });
+
       const inputsCon = Array.from(document.querySelectorAll('.input-conexao-form'));
       const dispAntigo = nomeOriginal ? db.dispositivos.find(d => d.dispositivo === nomeOriginal) : null;
       const conexoesFinais = dispAntigo && dispAntigo.conexoes ? { ...dispAntigo.conexoes } : {};
       const direcoesFinais = dispAntigo && dispAntigo.direcoes ? { ...dispAntigo.direcoes } : {};
       const portasDestFinais = dispAntigo && dispAntigo.portasDestino ? { ...dispAntigo.portasDestino } : {};
+      const cabosCustomFinais = dispAntigo && dispAntigo.cabosCustom ? { ...dispAntigo.cabosCustom } : {};
       const acoesDePortaParaEnviar = [];
       let houveCancelamentoOuBloqueio = false;
 
@@ -587,6 +621,11 @@
           ? dispAntigo.direcoes[chavePorta].toUpperCase()
           : dirPadraoMod;
 
+        const caboEscolhido = mapaCabosForm[chavePorta] !== undefined ? mapaCabosForm[chavePorta] : infoModPorta.tipoCabo;
+        const caboAntigoSalvo = (dispAntigo && dispAntigo.cabosCustom && dispAntigo.cabosCustom[chavePorta])
+          ? dispAntigo.cabosCustom[chavePorta]
+          : infoModPorta.tipoCabo;
+
         const valorAntigo = (dispAntigo && dispAntigo.conexoes && dispAntigo.conexoes[chavePorta])
           ? dispAntigo.conexoes[chavePorta].trim().toUpperCase()
           : '';
@@ -598,7 +637,12 @@
         const valorNovo = parsedNovo.tag;
         const portaExplicitada = parsedNovo.porta;
 
-        if (valorAntigo === valorNovo && dirAntigaSalva === dirEscolhida && (!portaExplicitada || portaExplicitada === portaDestAntiga)) {
+        const mesmoDestino = (valorAntigo === valorNovo);
+        const mesmaDirecao = (dirAntigaSalva === dirEscolhida);
+        const mesmoCabo = (String(caboAntigoSalvo) === String(caboEscolhido));
+        const mesmaPortaDest = (!portaExplicitada || portaExplicitada === portaDestAntiga);
+
+        if (mesmoDestino && mesmaDirecao && mesmoCabo && mesmaPortaDest) {
           continue;
         }
 
@@ -606,14 +650,14 @@
           delete conexoesFinais[chavePorta];
           delete direcoesFinais[chavePorta];
           delete portasDestFinais[chavePorta];
+          delete cabosCustomFinais[chavePorta];
           if (dispAntigo) {
-            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: labelPorta, novoValor: '', direcao: '', portaDestino: '' });
+            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: labelPorta, novoValor: '', direcao: '', portaDestino: '', tipoCabo: '' });
             if (valorAntigo) desvincularDestinoBidirecional(valorAntigo, dispositivo, portaDestAntiga);
           }
           continue;
         }
 
-        // Impede auto-conexão na própria TAG
         if (valorNovo === dispositivo) {
           alert(`🚫 AUTO-CONEXÃO BLOQUEADA:\nNão é possível conectar a TAG "${dispositivo}" nela mesma (porta ${labelPorta}).`);
           inp.value = valorAntigo ? (portaDestAntiga ? `${valorAntigo}:${portaDestAntiga}` : valorAntigo) : '';
@@ -622,7 +666,6 @@
           continue;
         }
 
-        // Confirmação caso a TAG de destino ainda não esteja cadastrada na base
         const destinoCadastrado = db.dispositivos.some(d => d.dispositivo.trim().toUpperCase() === valorNovo);
         if (!destinoCadastrado && valorNovo !== valorAntigo) {
           const prosseguir = confirm(`⚠️ A TAG "${valorNovo}" (porta ${labelPorta}) ainda não está cadastrada na base.\n\nDeseja vincular assim mesmo?`);
@@ -635,23 +678,11 @@
         }
 
         direcoesFinais[chavePorta] = dirEscolhida;
-
-        if (valorAntigo === valorNovo && dirAntigaSalva !== dirEscolhida && (!portaExplicitada || portaExplicitada === portaDestAntiga)) {
-          if (dispAntigo) {
-            acoesDePortaParaEnviar.push({
-              acao: 'editar_porta',
-              dispositivo,
-              labelSlot: labelPorta,
-              novoValor: valorNovo,
-              direcao: dirEscolhida,
-              portaDestino: portaDestAntiga
-            });
-          }
-          continue;
-        }
+        if (caboEscolhido) cabosCustomFinais[chavePorta] = caboEscolhido;
+        else delete cabosCustomFinais[chavePorta];
 
         const resultadoVinculo = await vincularDestinoBidirecional(
-          valorNovo, dispositivo, labelPorta, infoModPorta.tipoCabo, dirEscolhida, portaExplicitada
+          valorNovo, dispositivo, labelPorta, caboEscolhido, dirEscolhida, portaExplicitada || (mesmoDestino ? portaDestAntiga : '')
         );
 
         if (resultadoVinculo.sucesso) {
@@ -669,7 +700,8 @@
               labelSlot: labelPorta,
               novoValor: valorNovo,
               direcao: dirEscolhida,
-              portaDestino: resultadoVinculo.portaDestinoEscolhida || ''
+              portaDestino: resultadoVinculo.portaDestinoEscolhida || '',
+              tipoCabo: caboEscolhido
             });
             if (valorAntigo && (valorAntigo !== valorNovo || (portaDestAntiga && portaDestAntiga !== resultadoVinculo.portaDestinoEscolhida))) {
               desvincularDestinoBidirecional(valorAntigo, dispositivo, portaDestAntiga);
@@ -697,7 +729,8 @@
             delete conexoesFinais[chaveAntiga];
             delete direcoesFinais[chaveAntiga];
             delete portasDestFinais[chaveAntiga];
-            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: chaveAntiga, novoValor: '', direcao: '', portaDestino: '' });
+            delete cabosCustomFinais[chaveAntiga];
+            acoesDePortaParaEnviar.push({ acao: 'editar_porta', dispositivo, labelSlot: chaveAntiga, novoValor: '', direcao: '', portaDestino: '', tipoCabo: '' });
             if (destinoAntigo) {
               desvincularDestinoBidirecional(destinoAntigo, dispositivo, portaDestAntiga);
             }
@@ -717,19 +750,22 @@
         dispAntigo.conexoes = conexoesFinais;
         dispAntigo.direcoes = direcoesFinais;
         dispAntigo.portasDestino = portasDestFinais;
+        dispAntigo.cabosCustom = cabosCustomFinais;
       } else {
         db.dispositivos.push({
           dispositivo, modelo, local, descricoes,
           conexoes: conexoesFinais,
           direcoes: direcoesFinais,
-          portasDestino: portasDestFinais
+          portasDestino: portasDestFinais,
+          cabosCustom: cabosCustomFinais
         });
         enfileirarAcao({
           acao: 'novo_dispositivo',
           dispositivo, modelo, local, descricoes,
           conexoes: conexoesFinais,
           direcoes: direcoesFinais,
-          portasDestino: portasDestFinais
+          portasDestino: portasDestFinais,
+          cabosCustom: cabosCustomFinais
         });
         acoesDePortaParaEnviar.forEach(acao => enfileirarAcao(acao));
       }
@@ -753,10 +789,10 @@
         if (!dispDest.conexoes) dispDest.conexoes = {};
         if (!dispDest.portasDestino) dispDest.portasDestino = {};
         if (!dispDest.direcoes) dispDest.direcoes = {};
+        if (!dispDest.cabosCustom) dispDest.cabosCustom = {};
 
         const chavePortaOrigem = String(portaOrigem || '').trim().toUpperCase();
 
-        // Se a porta já veio escolhida pelo botão 🔌 ou digitada como TAG:PORTA
         if (portaPreSelecionada) {
           let infoEncontrada = null;
           for (let i = 0; i < qtdPortas; i++) {
@@ -772,16 +808,11 @@
           }
 
           const chavePortaDest = infoEncontrada.nome.toUpperCase();
-          const tipoCaboDest = infoEncontrada.tipoCabo;
+          const tipoCaboDest = (dispDest.cabosCustom && dispDest.cabosCustom[chavePortaDest]) ? dispDest.cabosCustom[chavePortaDest] : infoEncontrada.tipoCabo;
           const valorAtualDest = (dispDest.conexoes[chavePortaDest] || '').trim().toUpperCase();
           const portaOcupadaPorOrigem = (dispDest.portasDestino[chavePortaDest] || '').trim().toUpperCase();
           const dirPadraoDest = infoEncontrada.isSuperior ? 'IN' : 'OUT';
           const dirEfetivaDest = (dispDest.direcoes[chavePortaDest] || dirPadraoDest).toUpperCase();
-
-          if (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest)) {
-            alert(`🚫 CABOS INCOMPATÍVEIS:\n• ${nomeOrigem} (${portaOrigem}): ${obterNomeCabo(tipoCaboOrigem)}\n• ${nomeDestino} (${infoEncontrada.nome}): ${obterNomeCabo(tipoCaboDest)}`);
-            return resolve({ sucesso: false });
-          }
 
           const jaLigadaNestaMesmaPorta = (valorAtualDest === nomeOrigem && (!portaOcupadaPorOrigem || portaOcupadaPorOrigem === chavePortaOrigem));
           if (valorAtualDest && !jaLigadaNestaMesmaPorta) {
@@ -789,9 +820,16 @@
             return resolve({ sucesso: false });
           }
 
+          if (!jaLigadaNestaMesmaPorta && tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest)) {
+            alert(`🚫 CABOS INCOMPATÍVEIS:\n• ${nomeOrigem} (${portaOrigem}): ${obterNomeCabo(tipoCaboOrigem)}\n• ${nomeDestino} (${infoEncontrada.nome}): ${obterNomeCabo(tipoCaboDest)}`);
+            return resolve({ sucesso: false });
+          }
+
+          const caboFinalDest = tipoCaboOrigem || tipoCaboDest;
           dispDest.conexoes[chavePortaDest] = nomeOrigem;
           dispDest.portasDestino[chavePortaDest] = chavePortaOrigem;
           dispDest.direcoes[chavePortaDest] = dirEfetivaDest;
+          if (caboFinalDest) dispDest.cabosCustom[chavePortaDest] = caboFinalDest;
 
           return resolve({
             sucesso: true,
@@ -802,7 +840,8 @@
               labelSlot: infoEncontrada.nome,
               novoValor: nomeOrigem,
               direcao: dirEfetivaDest,
-              portaDestino: chavePortaOrigem
+              portaDestino: chavePortaOrigem,
+              tipoCabo: caboFinalDest
             }
           });
         }
@@ -810,25 +849,27 @@
         if (qtdPortas === 1) {
           const infoPorta = parsePortaModelo(modDest.descricoes[0] || 'Con 1');
           const labelPortaDest = infoPorta.nome;
-          const tipoCaboDest = infoPorta.tipoCabo;
           const chavePortaDest = labelPortaDest.toUpperCase();
+          const tipoCaboDest = (dispDest.cabosCustom && dispDest.cabosCustom[chavePortaDest]) ? dispDest.cabosCustom[chavePortaDest] : infoPorta.tipoCabo;
           const valorAtualDest = (dispDest.conexoes[chavePortaDest] || '').trim().toUpperCase();
           const dirPadraoDest = infoPorta.isSuperior ? 'IN' : 'OUT';
           const dirEfetivaDest = (dispDest.direcoes[chavePortaDest] || dirPadraoDest).toUpperCase();
-
-          if (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest)) {
-            alert(`🚫 CABOS INCOMPATÍVEIS:\n• ${nomeOrigem} (${portaOrigem}): ${obterNomeCabo(tipoCaboOrigem)}\n• ${nomeDestino} (${labelPortaDest}): ${obterNomeCabo(tipoCaboDest)}\n\nO campo foi revertido.`);
-            return resolve({ sucesso: false });
-          }
 
           if (valorAtualDest && valorAtualDest !== '' && valorAtualDest !== nomeOrigem) {
             alert(`🚫 VÍNCULO BLOQUEADO:\nA porta "${labelPortaDest}" de "${nomeDestino}" já está ocupada por "${valorAtualDest}".`);
             return resolve({ sucesso: false });
           }
 
+          if (valorAtualDest !== nomeOrigem && tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest)) {
+            alert(`🚫 CABOS INCOMPATÍVEIS:\n• ${nomeOrigem} (${portaOrigem}): ${obterNomeCabo(tipoCaboOrigem)}\n• ${nomeDestino} (${labelPortaDest}): ${obterNomeCabo(tipoCaboDest)}\n\nO campo foi revertido.`);
+            return resolve({ sucesso: false });
+          }
+
+          const caboFinalDest = tipoCaboOrigem || tipoCaboDest;
           dispDest.conexoes[chavePortaDest] = nomeOrigem;
           dispDest.portasDestino[chavePortaDest] = chavePortaOrigem;
           dispDest.direcoes[chavePortaDest] = dirEfetivaDest;
+          if (caboFinalDest) dispDest.cabosCustom[chavePortaDest] = caboFinalDest;
 
           return resolve({
             sucesso: true,
@@ -839,7 +880,8 @@
               labelSlot: labelPortaDest,
               novoValor: nomeOrigem,
               direcao: dirEfetivaDest,
-              portaDestino: chavePortaOrigem
+              portaDestino: chavePortaOrigem,
+              tipoCabo: caboFinalDest
             }
           });
         }
@@ -861,7 +903,7 @@
           const dirEfetivaDest = (dispDest.direcoes[chavePorta] || dirPadraoDest).toUpperCase();
           const isSupDest = dirEfetivaDest === 'IN';
           const iconeDir = isSupDest ? '⬆️' : '⬇️';
-          const tipoCaboDest = infoPorta.tipoCabo;
+          const tipoCaboDest = (dispDest.cabosCustom && dispDest.cabosCustom[chavePorta]) ? dispDest.cabosCustom[chavePorta] : infoPorta.tipoCabo;
           const ocupante = (dispDest.conexoes[chavePorta] || '').trim().toUpperCase();
           const portaOcupadaPorOrigem = (dispDest.portasDestino[chavePorta] || '').trim().toUpperCase();
           const caboIncompativel = (tipoCaboOrigem && tipoCaboDest && String(tipoCaboOrigem) !== String(tipoCaboDest));
@@ -871,7 +913,7 @@
 
           const jaLigadaNestaMesmaPorta = (ocupante === nomeOrigem && (!portaOcupadaPorOrigem || portaOcupadaPorOrigem === chavePortaOrigem));
 
-          if (caboIncompativel) {
+          if (caboIncompativel && !jaLigadaNestaMesmaPorta) {
             btn.className = 'btn-porta-ocupada';
             btn.disabled = true;
             btn.innerHTML = `<strong>${iconeDir} ${nomePorta}</strong><br><small style="color:#dc3545;">Incompatível (${obterNomeCabo(tipoCaboDest)})</small>`;
@@ -885,9 +927,12 @@
                 : '');
             btn.onclick = () => {
               modal.style.display = 'none';
+              const caboFinalDest = tipoCaboOrigem || tipoCaboDest;
               dispDest.conexoes[chavePorta] = nomeOrigem;
               dispDest.portasDestino[chavePorta] = chavePortaOrigem;
               dispDest.direcoes[chavePorta] = dirEfetivaDest;
+              if (caboFinalDest) dispDest.cabosCustom[chavePorta] = caboFinalDest;
+
               resolve({
                 sucesso: true,
                 portaDestinoEscolhida: chavePorta,
@@ -897,7 +942,8 @@
                   labelSlot: nomePorta,
                   novoValor: nomeOrigem,
                   direcao: dirEfetivaDest,
-                  portaDestino: chavePortaOrigem
+                  portaDestino: chavePortaOrigem,
+                  tipoCabo: caboFinalDest
                 }
               });
             };
@@ -935,7 +981,8 @@
         delete dispDest.conexoes[chaveEncontrada];
         if (dispDest.portasDestino) delete dispDest.portasDestino[chaveEncontrada];
         if (dispDest.direcoes) delete dispDest.direcoes[chaveEncontrada];
-        enfileirarAcao({ acao: 'editar_porta', dispositivo: dispDest.dispositivo, labelSlot: chaveEncontrada, novoValor: '', direcao: '', portaDestino: '' });
+        if (dispDest.cabosCustom) delete dispDest.cabosCustom[chaveEncontrada];
+        enfileirarAcao({ acao: 'editar_porta', dispositivo: dispDest.dispositivo, labelSlot: chaveEncontrada, novoValor: '', direcao: '', portaDestino: '', tipoCabo: '' });
       }
     }
 
